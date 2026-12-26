@@ -1,0 +1,16 @@
+# Copy this file to .dev.vars for local `wrangler dev` testing.
+# For production, set secrets via `wrangler secret put <NAME>`.
+
+# Required in production: at least 32 random chars for HMAC-SHA256 JWT signing
+JWT_SECRET=replace-with-a-random-64-char-hex-secret-key
+
+# Optional: Default CF-Server-Monitor probe integration (can also be configured inside UI Settings)
+# Base URL of your deployed CF-Server-Monitor Worker (no trailing slash)
+CFSM_BASE_URL=
+# Read-only X-App-Password configured in CF-Server-Monitor admin security settings (optional for public sites)
+CFSM_APP_PASSWORD=
+# Or optional JWT token for private CF-Server-Monitor deployments
+CFSM_BEARER_TOKEN=
+
+# Optional: Override remote Theme Store manifest URL (defaults to huilang-me/CFSM-Theme-Store)
+THEME_STORE_URL=https://raw.githubusercontent.com/huilang-me/CFSM-Theme-Store/refs/heads/main/themes.json
