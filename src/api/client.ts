@@ -45,6 +45,10 @@ async function request<T>(
 
   const json = (await res.json()) as ApiResponse<T>
   if (json.code !== 0) {
+    // Automatically clear stale local token when backend reports expired/invalid session
+    if (json.code === 1001 && token) {
+      setStoredToken('')
+    }
     const err = new Error(json.msg || `API Error ${json.code}`) as Error & { code?: number }
     err.code = json.code
     throw err

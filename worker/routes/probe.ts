@@ -7,7 +7,7 @@ import {
   getEffectiveProbeConfig,
   saveProbeConfig,
 } from '../lib/probeAdapter'
-import { ERR, fail, ok } from '../lib/response'
+import { ERR, fail, ok, readJson } from '../lib/response'
 import { allowPublicMode, requireAdmin, requireAuth } from '../middleware/auth'
 
 type HonoEnv = { Bindings: Env; Variables: AppVariables }
@@ -53,19 +53,23 @@ probeRoutes.get('/config', requireAuth, requireAdmin, async (c) => {
 })
 
 probeRoutes.post('/config', requireAuth, requireAdmin, async (c) => {
-  const body = await c.req.json<{
+  const body = await readJson<{
     enabled?: boolean
     baseUrl?: string
     appPassword?: string
     bearerToken?: string
-  }>()
+  }>(c)
 
-  await saveProbeConfig(c.env, {
-    enabled: body.enabled,
-    baseUrl: body.baseUrl,
-    appPassword: body.appPassword,
-    bearerToken: body.bearerToken,
-  })
+  try {
+    await saveProbeConfig(c.env, {
+      enabled: body.enabled,
+      baseUrl: body.baseUrl,
+      appPassword: body.appPassword,
+      bearerToken: body.bearerToken,
+    })
+  } catch (e) {
+    return fail(c, ERR.PARAM_ERROR, e instanceof Error ? e.message : '探针配置无效')
+  }
 
   const snapshot = await fetchProbeSnapshot(c.env, true)
   return ok(c, {

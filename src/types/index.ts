@@ -6,6 +6,17 @@ export interface UserInfo {
   role: number // 1 = admin, 2 = user
   status?: number
   mail?: string
+  isDefaultPassword?: boolean
+}
+
+export interface SiteSetting {
+  title: string
+  faviconUrl: string
+  icp: string
+  footerText: string
+  loginBgUrl: string
+  isEnableLoginCaptcha: boolean
+  turnstileSiteKey: string
 }
 
 export interface ItemGroup {
@@ -20,15 +31,26 @@ export interface ItemGroup {
 }
 
 export interface ItemIconMeta {
-  itemType: number // 1: text, 2: image url
+  itemType: number // 1: text, 2: image url, 3: iconify
   src?: string
   text?: string
+  iconifyName?: string
   backgroundColor?: string
+}
+
+export type CardSize = '1x1' | '2x1' | '2x2'
+export type WidgetType = 'probe' | 'weather' | 'notes'
+
+export interface CardExpandParam {
+  cardSize?: CardSize
+  widgetType?: WidgetType
+  widgetCity?: string
+  [key: string]: unknown
 }
 
 export interface ItemCard {
   id: number
-  cardType: number
+  cardType: number // 0: link card, 1: built-in widget
   icon: ItemIconMeta
   title: string
   onlyName?: string
@@ -39,7 +61,7 @@ export interface ItemCard {
   sort: number
   backgroundColor: string
   itemIconGroupId: number
-  expandParam?: Record<string, unknown>
+  expandParam?: CardExpandParam
 }
 
 export interface SearchEngine {
@@ -50,18 +72,46 @@ export interface SearchEngine {
 }
 
 export interface PanelConfig {
+  schemaVersion?: number
   networkMode: 'wan' | 'lan'
+  autoNetworkDetect?: boolean
+  lanProbeUrls?: string[]
   showClock: boolean
   showSearch: boolean
   showProbe: boolean
   backgroundBlur?: number
   backgroundOpacity?: number
   backgroundImage?: string
+  backgroundVideo?: string
 }
 
 export interface SearchEngineConfig {
   currentId: string
   engines: SearchEngine[]
+}
+
+export interface CustomSnippet {
+  id: number
+  name: string
+  type: 'css' | 'js'
+  content: string
+  enabled: boolean
+  sort: number
+  updatedAt?: number
+}
+
+export interface ThemeVersionItem {
+  version: string
+  commitId: string
+  releaseDate?: string
+  changelog?: string
+  themeUrl: string
+}
+
+export interface ThemeOptions {
+  sakuraEffect?: boolean
+  compactCards?: boolean
+  glassBlur?: number
 }
 
 export interface ThemeManifestItem {
@@ -75,7 +125,10 @@ export interface ThemeManifestItem {
   previewColors: [string, string, string]
   previewUrl?: string
   repoUrl?: string
+  themeUrl?: string
   manifestUrl?: string
+  stars?: number
+  versions?: ThemeVersionItem[]
   tokens?: Record<string, string>
   tags?: string[]
   compatibleWith?: 'sun-panel-cf' | 'cfsm-theme-store'
@@ -126,5 +179,28 @@ export interface UploadedFileItem {
   type: number
   ext: string
   size: number
+  isPublic?: boolean
+  isOwner?: boolean
   createTime: number
+}
+
+export interface WeatherData {
+  city: string
+  country: string
+  temperature: number
+  apparentTemperature: number
+  humidity: number
+  windSpeed: number
+  weatherCode: number
+  condition: string
+  icon: string
+  updatedAt: number
+  cached?: boolean
+}
+
+export interface UrlHealthResult {
+  url: string
+  ok: boolean
+  status: number
+  latencyMs: number
 }

@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono'
 import type { AppVariables, AuthUser, Env } from '../env'
-import { getJwtSecret, verifyJwt } from '../lib/crypto'
+import { resolveJwtSecret, sha256Hex, verifyJwt } from '../lib/crypto'
+import { DEFAULT_ADMIN_HASH } from '../lib/dbInit'
 import { ERR, fail } from '../lib/response'
 
 type HonoEnv = { Bindings: Env; Variables: AppVariables }
@@ -15,40 +16,86 @@ function extractToken(req: Request): string | null {
   return null
 }
 
-async function resolveUserByToken(env: Env, token: string): Promise<AuthUser | null> {
-  // Fast path: check KV session cache first
-  const cached = await env.KV.get<AuthUser>(`sess:${token}`, 'json')
-  if (cached && cached.id) {
-    return cached
+export async function revokeToken(env: Env, token: string): Promise<void> {
+  const tokenHash = await sha256Hex(token)
+  const secret = await resolveJwtSecret(env)
+  const payload = await verifyJwt(token, secret)
+  const expiresAt = payload?.exp ?? Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7
+
+  if (env.KV) {
+    await env.KV.delete(`sess:${tokenHash}`).catch(() => null)
   }
 
-  // Fallback: verify stateless HMAC-SHA256 JWT (zero DB read if valid & active)
-  const jwt = await verifyJwt(token, getJwtSecret(env.JWT_SECRET))
+  if (env.DB) {
+    await env.DB.batch([
+      env.DB.prepare(
+        'INSERT OR REPLACE INTO revoked_token (token_hash, expires_at) VALUES (?, ?)',
+      ).bind(tokenHash, expiresAt),
+      // Lazily prune expired revocation rows
+      env.DB.prepare('DELETE FROM revoked_token WHERE expires_at < ?').bind(
+        Math.floor(Date.now() / 1000),
+      ),
+    ]).catch(() => null)
+  }
+}
+
+export async function bumpUserTokenVersion(env: Env, userId: number): Promise<void> {
+  if (!env.DB) return
+  await env.DB.prepare(
+    'UPDATE user SET token_version = COALESCE(token_version, 1) + 1, updated_at = unixepoch() WHERE id = ?',
+  )
+    .bind(userId)
+    .run()
+    .catch(() => null)
+}
+
+async function resolveUserByToken(env: Env, token: string): Promise<AuthUser | null> {
+  const secret = await resolveJwtSecret(env)
+  const jwt = await verifyJwt(token, secret)
   if (!jwt) return null
 
-  const row = await env.DB.prepare(
-    'SELECT id, username, name, head_image, status, role, mail FROM user WHERE id = ? AND status = 1',
-  )
-    .bind(jwt.sub)
-    .first<{
-      id: number
-      username: string
-      name: string
-      head_image: string
-      status: number
-      role: number
-      mail: string
-    }>()
+  const tokenHash = await sha256Hex(token)
 
-  if (!row) return null
+  // Check D1 revocation list + user status & token_version in one batch (works without KV!)
+  const [revokedRow, userRow] = await Promise.all([
+    env.DB.prepare('SELECT 1 AS revoked FROM revoked_token WHERE token_hash = ? AND expires_at >= ?')
+      .bind(tokenHash, Math.floor(Date.now() / 1000))
+      .first<{ revoked: number }>()
+      .catch(() => null),
+    env.DB.prepare(
+      'SELECT id, username, password, name, head_image, status, role, mail, COALESCE(token_version, 1) AS token_version FROM user WHERE id = ? AND status = 1',
+    )
+      .bind(jwt.sub)
+      .first<{
+        id: number
+        username: string
+        password: string
+        name: string
+        head_image: string
+        status: number
+        role: number
+        mail: string
+        token_version: number
+      }>(),
+  ])
+
+  if (revokedRow) return null
+  if (!userRow) return null
+
+  // Enforce token_version match so password changes & admin disable instantly invalidate old tokens
+  const tokenVer = typeof jwt.ver === 'number' ? jwt.ver : 1
+  if (tokenVer !== userRow.token_version) return null
+
   return {
-    id: row.id,
-    username: row.username,
-    name: row.name,
-    headImage: row.head_image,
-    status: row.status,
-    role: row.role,
-    mail: row.mail,
+    id: userRow.id,
+    username: userRow.username,
+    name: userRow.name,
+    headImage: userRow.head_image,
+    status: userRow.status,
+    role: userRow.role,
+    mail: userRow.mail,
+    tokenVersion: userRow.token_version,
+    isDefaultPassword: userRow.role === 1 && userRow.password === DEFAULT_ADMIN_HASH,
   }
 }
 
@@ -106,7 +153,7 @@ export const allowPublicMode: MiddlewareHandler<HonoEnv> = async (c, next) => {
     const publicUserId = Number(setting.config_value)
     if (Number.isFinite(publicUserId) && publicUserId > 0) {
       const row = await c.env.DB.prepare(
-        'SELECT id, username, name, head_image, status, role, mail FROM user WHERE id = ?',
+        'SELECT id, username, name, head_image, status, role, mail, COALESCE(token_version, 1) AS token_version FROM user WHERE id = ?',
       )
         .bind(publicUserId)
         .first<{
@@ -117,6 +164,7 @@ export const allowPublicMode: MiddlewareHandler<HonoEnv> = async (c, next) => {
           status: number
           role: number
           mail: string
+          token_version: number
         }>()
 
       if (row) {
@@ -128,6 +176,7 @@ export const allowPublicMode: MiddlewareHandler<HonoEnv> = async (c, next) => {
           status: row.status,
           role: row.role,
           mail: row.mail,
+          tokenVersion: row.token_version,
         })
         c.set('token', null)
         c.set('visitMode', 1)
@@ -150,7 +199,7 @@ export const requireOpenApiToken: MiddlewareHandler<HonoEnv> = async (c, next) =
   }
 
   const row = await c.env.DB.prepare(
-    `SELECT u.id, u.username, u.name, u.head_image, u.status, u.role, u.mail
+    `SELECT u.id, u.username, u.name, u.head_image, u.status, u.role, u.mail, COALESCE(u.token_version, 1) AS token_version
      FROM open_api_token t
      JOIN user u ON u.id = t.user_id
      WHERE t.token = ? AND u.status = 1`,
@@ -164,6 +213,7 @@ export const requireOpenApiToken: MiddlewareHandler<HonoEnv> = async (c, next) =
       status: number
       role: number
       mail: string
+      token_version: number
     }>()
 
   if (!row) {
@@ -178,6 +228,7 @@ export const requireOpenApiToken: MiddlewareHandler<HonoEnv> = async (c, next) =
     status: row.status,
     role: row.role,
     mail: row.mail,
+    tokenVersion: row.token_version,
   })
   c.set('token', token)
   c.set('visitMode', 0)

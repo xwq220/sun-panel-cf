@@ -1,4 +1,6 @@
 import type { Env } from '../env'
+import { cacheDelete, cacheGet, cacheSet } from './cache'
+import { isSafeExternalUrl } from './crypto'
 
 /**
  * Adapter for huilang-me/CF-Server-Monitor.
@@ -7,9 +9,8 @@ import type { Env } from '../env'
  *   - GET /api/servers
  *   - GET /api/server?id=<uuid>
  *   - GET /api/history/all?id=<uuid>&hours=<0.167|0.5|1|6|12|24|48|96|168>
- * Auth headers supported:
- *   - X-App-Password: <app_password> (recommended read-only access for Sun-Panel)
- *   - Authorization: Bearer <jwt>
+ * Uses unified CacheAdapter (Memory + optional KV + Cloudflare Cache API)
+ * so Cron pre-warming works reliably even without KV bound.
  */
 
 export interface ProbeConfig {
@@ -79,7 +80,7 @@ export interface ProbeSnapshot {
   servers: CfsmServer[]
 }
 
-const KV_CACHE_KEY = 'probe:cfsm:snapshot:v1'
+const PROBE_CACHE_KEY = 'probe:cfsm:snapshot:v2'
 const DB_SETTING_KEY = 'cfsm_probe_config'
 
 interface StoredProbeSetting {
@@ -89,7 +90,9 @@ interface StoredProbeSetting {
   bearerToken?: string
 }
 
-export async function getEffectiveProbeConfig(env: Env): Promise<ProbeConfig & { appPassword: string; bearerToken: string }> {
+export async function getEffectiveProbeConfig(
+  env: Env,
+): Promise<ProbeConfig & { appPassword: string; bearerToken: string }> {
   let dbCfg: StoredProbeSetting = {}
   try {
     const row = await env.DB.prepare('SELECT config_value FROM system_setting WHERE config_name = ?')
@@ -121,9 +124,14 @@ export async function getEffectiveProbeConfig(env: Env): Promise<ProbeConfig & {
 
 export async function saveProbeConfig(env: Env, patch: StoredProbeSetting): Promise<void> {
   const current = await getEffectiveProbeConfig(env)
+  const nextUrl = (patch.baseUrl ?? current.baseUrl).trim().replace(/\/+$/, '')
+  if (nextUrl && !isSafeExternalUrl(nextUrl)) {
+    throw new Error('探针地址格式无效，仅允许公网 http:// 或 https:// 地址')
+  }
+
   const merged: StoredProbeSetting = {
     enabled: patch.enabled ?? current.enabled,
-    baseUrl: (patch.baseUrl ?? current.baseUrl).trim().replace(/\/+$/, ''),
+    baseUrl: nextUrl,
     appPassword: patch.appPassword === undefined ? current.appPassword : patch.appPassword.trim(),
     bearerToken: patch.bearerToken === undefined ? current.bearerToken : patch.bearerToken.trim(),
   }
@@ -136,13 +144,13 @@ export async function saveProbeConfig(env: Env, patch: StoredProbeSetting): Prom
     .bind(DB_SETTING_KEY, JSON.stringify(merged))
     .run()
 
-  await env.KV.delete(KV_CACHE_KEY)
+  await cacheDelete(env, PROBE_CACHE_KEY)
 }
 
 function buildHeaders(cfg: { appPassword: string; bearerToken: string }): HeadersInit {
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    'User-Agent': 'Sun-Panel-CF-Probe-Adapter/1.0',
+    'User-Agent': 'Sun-Panel-CF-Probe-Adapter/1.2',
   }
   if (cfg.appPassword) {
     headers['X-App-Password'] = cfg.appPassword
@@ -202,7 +210,7 @@ function computeSummary(servers: CfsmServer[]) {
 
 export async function fetchProbeSnapshot(env: Env, forceRefresh = false): Promise<ProbeSnapshot> {
   const cfg = await getEffectiveProbeConfig(env)
-  if (!cfg.enabled || !cfg.baseUrl) {
+  if (!cfg.enabled || !cfg.baseUrl || !isSafeExternalUrl(cfg.baseUrl)) {
     return {
       configured: false,
       reachable: false,
@@ -216,7 +224,7 @@ export async function fetchProbeSnapshot(env: Env, forceRefresh = false): Promis
   }
 
   if (!forceRefresh) {
-    const cached = await env.KV.get<ProbeSnapshot>(KV_CACHE_KEY, 'json')
+    const cached = await cacheGet<ProbeSnapshot>(env, PROBE_CACHE_KEY)
     if (cached && cached.baseUrl === cfg.baseUrl) {
       return { ...cached, cached: true }
     }
@@ -264,10 +272,7 @@ export async function fetchProbeSnapshot(env: Env, forceRefresh = false): Promis
       servers,
     }
 
-    await env.KV.put(KV_CACHE_KEY, JSON.stringify(snapshot), {
-      expirationTtl: Math.max(60, cfg.cacheTtlSeconds),
-    })
-
+    await cacheSet(env, PROBE_CACHE_KEY, snapshot, Math.max(60, cfg.cacheTtlSeconds))
     return snapshot
   } catch (err) {
     return {
@@ -286,7 +291,7 @@ export async function fetchProbeSnapshot(env: Env, forceRefresh = false): Promis
 
 export async function fetchProbeServerDetail(env: Env, serverId: string) {
   const cfg = await getEffectiveProbeConfig(env)
-  if (!cfg.enabled || !cfg.baseUrl) {
+  if (!cfg.enabled || !cfg.baseUrl || !isSafeExternalUrl(cfg.baseUrl)) {
     return { ok: false as const, error: 'CF-Server-Monitor is not configured' }
   }
   const url = `${cfg.baseUrl}/api/server?id=${encodeURIComponent(serverId)}`
@@ -305,7 +310,7 @@ export async function fetchProbeServerHistory(env: Env, serverId: string, hours 
   const allowedHours = new Set(['0.167', '0.5', '1', '6', '12', '24', '48', '96', '168'])
   const safeHours = allowedHours.has(hours) ? hours : '24'
   const cfg = await getEffectiveProbeConfig(env)
-  if (!cfg.enabled || !cfg.baseUrl) {
+  if (!cfg.enabled || !cfg.baseUrl || !isSafeExternalUrl(cfg.baseUrl)) {
     return { ok: false as const, error: 'CF-Server-Monitor is not configured' }
   }
   const url = `${cfg.baseUrl}/api/history/all?id=${encodeURIComponent(serverId)}&hours=${safeHours}`

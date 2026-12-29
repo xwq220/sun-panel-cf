@@ -1,0 +1,96 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+      - 'LICENSE'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      should_deploy: ${{ steps.decide.outputs.should_deploy }}
+    steps:
+      - id: decide
+        run: |
+          if [ -n "$CF_ACCOUNT_ID" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.should_deploy == 'true'
+    runs-on: ubuntu-latest
+    name: Deploy
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build frontend assets
+        run: npm run build:frontend
+
+      - name: Patch wrangler.jsonc from repository template
+        env:
+          WORKER_NAME: ${{ secrets.WORKER_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          THEME_STORE_URL: ${{ secrets.THEME_STORE_URL }}
+        run: |
+          node - <<'NODE_EOF'
+          const fs = require('fs');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const raw = fs.readFileSync('wrangler.jsonc', 'utf8');
+          // Strip full-line JSONC comments safely without touching URLs inside strings
+          const stripped = raw.replace(/^\s*\/\/.*$/gm, '');
+          const config = JSON.parse(stripped);
+
+          if (process.env.WORKER_NAME) config.name = process.env.WORKER_NAME;
+          if (Array.isArray(config.d1_databases) && config.d1_databases[0] && process.env.D1_DATABASE_ID) {
+            config.d1_databases[0].database_id = process.env.D1_DATABASE_ID;
+          }
+          if (process.env.KV_NAMESPACE_ID) {
+            config.kv_namespaces = [{ binding: 'KV', id: process.env.KV_NAMESPACE_ID }];
+          }
+          if (process.env.R2_BUCKET_NAME) {
+            config.r2_buckets = [{ binding: 'BUCKET', bucket_name: process.env.R2_BUCKET_NAME }];
+          }
+
+          config.vars = config.vars || {};
+          config.vars.APP_VERSION = `${pkg.version}-cf`;
+          if (process.env.THEME_STORE_URL) {
+            config.vars.THEME_STORE_URL = process.env.THEME_STORE_URL;
+          }
+
+          fs.writeFileSync('wrangler.jsonc', JSON.stringify(config, null, 2));
+          console.log('✅ wrangler.jsonc 已增量更新 (version:', config.vars.APP_VERSION, ')');
+          NODE_EOF
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: deploy

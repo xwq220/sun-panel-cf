@@ -1,16 +1,17 @@
-# Copy this file to .dev.vars for local `wrangler dev` testing.
-# For production, set secrets via `wrangler secret put <NAME>`.
+# 复制为 .dev.vars 供本地 `npm run dev:worker` 使用（切勿提交到 Git）
+# 生产环境请在 Cloudflare Dashboard -> Worker -> Settings -> Variables and Secrets 中配置
 
-# Required in production: at least 32 random chars for HMAC-SHA256 JWT signing
-JWT_SECRET=replace-with-a-random-64-char-hex-secret-key
+# [可选] HMAC-SHA256 JWT 签名密钥（建议 32 位以上随机字符串；未配置时首次启动会自动生成随机密钥并写入 D1）
+JWT_SECRET=replace-with-a-strong-random-32-char-secret
 
-# Optional: Default CF-Server-Monitor probe integration (can also be configured inside UI Settings)
-# Base URL of your deployed CF-Server-Monitor Worker (no trailing slash)
-CFSM_BASE_URL=
-# Read-only X-App-Password configured in CF-Server-Monitor admin security settings (optional for public sites)
-CFSM_APP_PASSWORD=
-# Or optional JWT token for private CF-Server-Monitor deployments
-CFSM_BEARER_TOKEN=
+# [可选] 首次自动初始化 D1 数据库时的默认管理员账号与密码（不填则默认 admin@sun.panel / 12345678）
+# ADMIN_USERNAME=admin@sun.panel
+# ADMIN_PASSWORD=your-strong-initial-password
 
-# Optional: Override remote Theme Store manifest URL (defaults to huilang-me/CFSM-Theme-Store)
-THEME_STORE_URL=https://raw.githubusercontent.com/huilang-me/CFSM-Theme-Store/refs/heads/main/themes.json
+# [可选] Cloudflare Turnstile 登录人机验证 Secret Key（配合后台「站点设置」中的 Site Key 启用）
+# TURNSTILE_SECRET_KEY=
+
+# [可选] CF-Server-Monitor 服务器探针集成（也可直接在面板「设置」页面中填写）
+# CFSM_BASE_URL=https://status.example.com
+# CFSM_APP_PASSWORD=your-cfsm-app-password
+# CFSM_BEARER_TOKEN=

@@ -1,16 +1,17 @@
 {
   "name": "sun-panel-cf",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Sun-Panel navigation panel ported to Cloudflare Workers Free Tier (Hono + D1 + R2 + KV + Static Assets) with CF-Server-Monitor probe & Theme Store integration",
+  "description": "Sun-Panel 导航面板 Cloudflare Workers 免费版原生移植（Hono + Vue 3 + D1 + 可选 R2/KV），支持 CF 网页一键部署、主题商店与 CF-Server-Monitor 探针集成",
   "scripts": {
     "dev": "vite",
     "dev:worker": "wrangler dev",
-    "build": "npm run typecheck && npm run build:client",
+    "build": "npm run build:frontend",
+    "build:frontend": "vite build",
     "build:client": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.worker.json && vue-tsc --noEmit -p tsconfig.json",
     "check:worker": "npx wrangler deploy --dry-run --outdir=.wrangler/dry-run",
-    "deploy": "npm run build:client && wrangler deploy",
+    "deploy": "npm run build:frontend && wrangler deploy",
     "db:init:local": "wrangler d1 migrations apply sun-panel-db --local",
     "db:init:remote": "wrangler d1 migrations apply sun-panel-db --remote"
   },
@@ -30,7 +31,10 @@
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
     "vue-tsc": "^2.2.4",
-    "wrangler": "^3.112.0"
+    "wrangler": "^4.0.0"
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  }
 }

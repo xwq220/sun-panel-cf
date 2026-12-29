@@ -1,3 +1,5 @@
+import type { Env } from '../env'
+
 /**
  * Workers-compatible cryptography utilities (zero native C bindings).
  * Designed to stay well within Cloudflare Workers Free Tier 10ms CPU limit.
@@ -8,6 +10,9 @@ const decoder = new TextDecoder()
 
 const PBKDF2_ITERATIONS = 10_000
 const PBKDF2_KEY_BYTES = 32
+const AUTO_JWT_SECRET_KEY = 'auto_jwt_secret'
+
+let cachedAutoJwtSecret: string | null = null
 
 function bytesToHex(bytes: Uint8Array): string {
   let hex = ''
@@ -59,6 +64,11 @@ export function randomToken(byteLength = 24): string {
   const bytes = new Uint8Array(byteLength)
   crypto.getRandomValues(bytes)
   return bytesToHex(bytes)
+}
+
+export async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(input))
+  return bytesToHex(new Uint8Array(digest))
 }
 
 /**
@@ -118,6 +128,7 @@ export interface JwtPayload {
   sub: number
   username: string
   role: number
+  ver?: number
   iat: number
   exp: number
 }
@@ -174,8 +185,76 @@ export async function verifyJwt(token: string, secret: string): Promise<JwtPaylo
   }
 }
 
-export function getJwtSecret(envSecret?: string): string {
-  if (envSecret && envSecret.trim().length > 0) return envSecret.trim()
-  // Safe fallback for local dev only; configure JWT_SECRET via `wrangler secret put` in production
-  return 'sun-panel-cf-dev-secret-change-in-production'
+/**
+ * Resolves the JWT signing secret securely:
+ * 1. Explicit `env.JWT_SECRET` (highest priority)
+ * 2. Auto-generated cryptographically strong random secret persisted in D1 `system_setting`
+ * Eliminates the insecure public hardcoded fallback for zero-CLI deployments.
+ */
+export async function resolveJwtSecret(env: Env): Promise<string> {
+  const configured = env.JWT_SECRET?.trim()
+  if (configured && configured.length >= 16) return configured
+  if (cachedAutoJwtSecret) return cachedAutoJwtSecret
+
+  if (env.DB) {
+    const existing = await env.DB.prepare('SELECT config_value FROM system_setting WHERE config_name = ?')
+      .bind(AUTO_JWT_SECRET_KEY)
+      .first<{ config_value: string }>()
+      .catch(() => null)
+
+    if (existing?.config_value && existing.config_value.length >= 32) {
+      cachedAutoJwtSecret = existing.config_value
+      return cachedAutoJwtSecret
+    }
+
+    const generated = randomToken(32)
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO system_setting (config_name, config_value, updated_at)
+       VALUES (?, ?, unixepoch())`,
+    )
+      .bind(AUTO_JWT_SECRET_KEY, generated)
+      .run()
+      .catch(() => null)
+
+    // Re-read to converge concurrent cold starts
+    const persisted = await env.DB.prepare('SELECT config_value FROM system_setting WHERE config_name = ?')
+      .bind(AUTO_JWT_SECRET_KEY)
+      .first<{ config_value: string }>()
+      .catch(() => null)
+
+    cachedAutoJwtSecret = persisted?.config_value || generated
+    return cachedAutoJwtSecret
+  }
+
+  // Fallback only if DB binding is completely absent
+  cachedAutoJwtSecret = randomToken(32)
+  return cachedAutoJwtSecret
+}
+
+/**
+ * Validates external URLs for server-side fetches (probe, theme store, weather, RSS).
+ * Blocks non-HTTP(S) schemes, loopback, link-local, and cloud metadata endpoints.
+ */
+export function isSafeExternalUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim())
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+    if (
+      !host ||
+      host === 'localhost' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host.startsWith('127.') ||
+      host.startsWith('169.254.') ||
+      host.startsWith('fe80:')
+    ) {
+      return false
+    }
+    return true
+  } catch {
+    return false
+  }
 }

@@ -17,30 +17,30 @@ VALUES (
 INSERT OR IGNORE INTO system_setting (config_name, config_value)
 VALUES
   ('panel_public_user_id', '1'),
-  ('global_site_setting', '{"title":"Sun-Panel CF","faviconUrl":"/favicon.ico","icp":"","isEnableLoginCaptcha":false}');
+  ('global_site_setting', '{"title":"Sun-Panel CF","faviconUrl":"/favicon.ico","icp":"","footerText":"","loginBgUrl":"","isEnableLoginCaptcha":false,"turnstileSiteKey":""}');
 
 -- Default user configuration (panel style & search engines)
 INSERT OR IGNORE INTO user_config (user_id, panel_json, search_engine_json)
 VALUES (
   1,
-  '{"networkMode":"wan","showClock":true,"showSearch":true,"showProbe":true,"backgroundBlur":14,"backgroundOpacity":0.85}',
+  '{"schemaVersion":2,"networkMode":"wan","autoNetworkDetect":false,"lanProbeUrls":[],"showClock":true,"showSearch":true,"showProbe":true,"backgroundBlur":14,"backgroundOpacity":0.85,"backgroundImage":"","backgroundVideo":""}',
   '{"currentId":"google","engines":[{"id":"google","name":"Google","url":"https://www.google.com/search?q=%s","icon":"Search"},{"id":"bing","name":"Bing","url":"https://www.bing.com/search?q=%s","icon":"Globe"},{"id":"github","name":"GitHub","url":"https://github.com/search?q=%s","icon":"Github"},{"id":"duckduckgo","name":"DuckDuckGo","url":"https://duckduckgo.com/?q=%s","icon":"Compass"}]}'
 );
 
 -- Starter groups
 INSERT OR IGNORE INTO item_icon_group (id, icon, title, only_name, description, sort, public_visit_hide, card_style, user_id)
 VALUES
-  (1, 'Cloud', 'Cloud & Infra', 'cloud-infra', 'Cloudflare & self-hosted infrastructure services', 1, 0, '{}', 1),
-  (2, 'Code2', 'Developer Tools', 'dev-tools', 'Repositories, documentation, and daily dev tools', 2, 0, '{}', 1);
+  (1, 'Cloud', '云服务与基础设施', 'cloud-infra', 'Cloudflare 与自托管基础设施服务', 1, 0, '{}', 1),
+  (2, 'Code2', '开发者工具', 'dev-tools', '代码托管、文档与日常开发工具', 2, 0, '{}', 1);
 
--- Starter navigation cards (demonstrating LAN/WAN switching and open-in-window modes)
+-- Starter navigation cards (14 columns matching schema)
 INSERT OR IGNORE INTO item_icon (id, card_type, icon_json, title, only_name, url, lan_url, description, open_method, sort, background_color, item_icon_group_id, expand_param, user_id)
 VALUES
-  (1, 0, '{"itemType":1,"text":"CF","src":"","backgroundColor":"#f97316"}', 'Cloudflare Dashboard', 'cf-dash', 'https://dash.cloudflare.com', '', 'Workers, D1, R2, KV & DNS management', 2, '#f97316', 1, '{}', 1),
-  (2, 0, '{"itemType":1,"text":"SP","src":"","backgroundColor":"#38bdf8"}', 'Sun-Panel Repo', 'sun-panel-repo', 'https://github.com/hslr-s/sun-panel', '', 'Original Go + Vue navigation panel', 2, '#38bdf8', 2, '{}', 1),
-  (3, 0, '{"itemType":1,"text":"PM","src":"","backgroundColor":"#10b981"}', 'CF-Server-Monitor', 'cfsm-repo', 'https://github.com/huilang-me/CF-Server-Monitor', '', 'Server probe & theme store source', 2, '#10b981', 1, '{}', 1),
-  (4, 0, '{"itemType":1,"text":"GH","src":"","backgroundColor":"#6366f1"}', 'GitHub', 'github', 'https://github.com', '', 'Code hosting and CI/CD workflows', 2, '#6366f1', 2, '{}', 1);
+  (1, 0, '{"itemType":1,"text":"CF","src":"","backgroundColor":"#f97316"}', 'Cloudflare 控制台', 'cf-dash', 'https://dash.cloudflare.com', '', 'Workers、D1、R2、KV 与 DNS 管理', 2, 1, '#f97316', 1, '{}', 1),
+  (2, 0, '{"itemType":1,"text":"SP","src":"","backgroundColor":"#38bdf8"}', 'Sun-Panel 开源仓库', 'sun-panel-repo', 'https://github.com/hslr-s/sun-panel', '', '原版 Go + Vue 导航面板项目', 2, 1, '#38bdf8', 2, '{}', 1),
+  (3, 0, '{"itemType":1,"text":"PM","src":"","backgroundColor":"#10b981"}', 'CF-Server-Monitor', 'cfsm-repo', 'https://github.com/huilang-me/CF-Server-Monitor', '', '服务器监控探针与主题商店参考项目', 2, 2, '#10b981', 1, '{}', 1),
+  (4, 0, '{"itemType":1,"text":"GH","src":"","backgroundColor":"#6366f1"}', 'GitHub', 'github', 'https://github.com', '', '代码托管与 CI/CD 工作流', 2, 2, '#6366f1', 2, '{}', 1);
 
 -- Default global theme
 INSERT OR IGNORE INTO theme_config (scope, theme_id, theme_source, manifest_url, options_json)
-VALUES ('global', 'aurora-glass', 'builtin', '', '{"compactCards":false}');
+VALUES ('global', 'aurora-glass', 'builtin', '', '{"compactCards":false,"sakuraEffect":false,"glassBlur":14}');

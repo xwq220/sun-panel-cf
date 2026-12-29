@@ -1,50 +1,55 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Workers 网页部署配置（参考 CF-Server-Monitor 零命令行部署方案）
+  // 1. 直接在 Cloudflare Dashboard 连接 GitHub 仓库或点击一键部署即可自动构建上线
+  // 2. keep_vars = true 确保在 Cloudflare 控制台配置的环境变量与密钥不会在重新部署时被覆盖
+  // 3. 省略 database_id 时，Wrangler v4 与 Cloudflare 控制台会自动创建/绑定名为 sun-panel-db 的 D1 数据库
   "name": "sun-panel-cf",
   "main": "worker/index.ts",
   "compatibility_date": "2025-02-24",
   "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true,
   "observability": {
     "enabled": true
   },
-  // Serves the built Vue frontend from dist/client on Workers Free Tier
+  // 前端静态资源（Workers Static Assets，免费额度可用）
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
-  // Cloudflare D1 (Free Tier: 5 GB storage, 5M rows read/day, 100k rows written/day)
+  // Cloudflare D1 数据库（免费额度：5 GB 存储 / 每日 500 万行读取 / 10 万行写入）
+  // 首次访问时会自动建表并初始化默认管理员账号，无需手动执行 SQL 迁移
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "sun-panel-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
   ],
-  // Cloudflare R2 (Free Tier: 10 GB storage, 1M Class A ops, 10M Class B ops/month)
-  "r2_buckets": [
-    {
-      "binding": "BUCKET",
-      "bucket_name": "sun-panel-assets"
-    }
-  ],
-  // Cloudflare KV (Free Tier: 100k reads/day, 1k writes/day, 1 GB storage)
-  "kv_namespaces": [
-    {
-      "binding": "KV",
-      "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
-    }
-  ],
-  // Optional Cron Trigger (Free Tier allows up to 5 Cron Triggers)
-  // Refreshes cached CF-Server-Monitor probe snapshot every 5 minutes if configured
+  // [可选] Cloudflare R2 对象存储（用于本地上传图标/壁纸；可在 Cloudflare 控制台绑定名为 BUCKET 的 R2 存储桶）
+  // 注意：未开通 R2 时完全不影响面板正常运行，仍可使用外链图标、文字图标和 Favicon
+  // "r2_buckets": [
+  //   {
+  //     "binding": "BUCKET",
+  //     "bucket_name": "sun-panel-assets"
+  //   }
+  // ],
+  // [可选] Cloudflare KV 缓存（用于会话与探针/主题缓存加速；未绑定时自动降级为内存与 D1 持久化）
+  // "kv_namespaces": [
+  //   {
+  //     "binding": "KV",
+  //     "id": "YOUR_KV_NAMESPACE_ID"
+  //   }
+  // ],
+  // 可选定时任务（每 5 分钟刷新一次 CF-Server-Monitor 探针缓存，免费版支持最多 5 个 Cron）
   "triggers": {
     "crons": ["*/5 * * * *"]
   },
   "vars": {
     "APP_NAME": "Sun-Panel CF",
-    "APP_VERSION": "1.0.0-cf",
+    "APP_VERSION": "1.2.0-cf",
     "PUBLIC_MODE_ENABLED": "true",
     "THEME_STORE_URL": "https://raw.githubusercontent.com/huilang-me/CFSM-Theme-Store/refs/heads/main/themes.json",
     "PROBE_CACHE_TTL_SECONDS": "60",
