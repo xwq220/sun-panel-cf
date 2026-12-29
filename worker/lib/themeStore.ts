@@ -37,7 +37,7 @@ export interface ThemeManifestItem {
   versions?: ThemeVersionItem[]
   tokens?: Record<string, string>
   tags?: string[]
-  compatibleWith?: 'sun-panel-cf' | 'cfsm-theme-store'
+  compatibleWith?: 'solis-panel' | 'cfsm-theme-store'
 }
 
 export interface ThemeOptions {
@@ -77,13 +77,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'aurora-glass',
     name: 'Aurora Glass 极光玻璃',
     description: '经典深蓝毛玻璃质感，通透层次与天青高亮，延续 Sun-Panel 默认美学。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'dark',
     previewColors: ['#0f172a', '#1e293b', '#38bdf8'],
     tags: ['默认', '毛玻璃', '深色'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'radial-gradient(circle at 20% 20%, #1e293b 0%, #0f172a 55%, #020617 100%)',
       '--sp-surface-card': 'rgba(30, 41, 59, 0.72)',
@@ -101,13 +101,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'cloud-daylight',
     name: 'Cloud Daylight 晴空极简',
     description: '明亮清爽的日间卡片风格，柔和阴影搭配克制的钴蓝点缀。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'light',
     previewColors: ['#f8fafc', '#ffffff', '#2563eb'],
     tags: ['极简', '浅色', '清爽'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 50%, #f1f5f9 100%)',
       '--sp-surface-card': 'rgba(255, 255, 255, 0.88)',
@@ -125,13 +125,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'cf-obsidian',
     name: 'CF Obsidian 黑曜橙',
     description: '高对比碳黑与 Cloudflare 琥珀橙配色，呼应 CF-Server-Monitor 探针终端质感。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'dark',
     previewColors: ['#0b0d12', '#151922', '#f97316'],
     tags: ['Cloudflare', '探针风', '深色'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'linear-gradient(160deg, #0b0d12 0%, #111520 60%, #181410 100%)',
       '--sp-surface-card': 'rgba(21, 25, 34, 0.86)',
@@ -149,13 +149,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'sakura-breeze',
     name: 'Sakura Breeze 樱花微风',
     description: '柔和樱粉与薰衣草浅色渐变，搭配樱花飘落特效即可还原二次元氛围。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'light',
     previewColors: ['#fdf2f8', '#ffffff', '#ec4899'],
     tags: ['樱花', '浅色', '二次元'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'linear-gradient(135deg, #fdf2f8 0%, #f5f3ff 50%, #fff1f2 100%)',
       '--sp-surface-card': 'rgba(255, 255, 255, 0.82)',
@@ -173,13 +173,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'ocean-deep',
     name: 'Ocean Deep 深海蔚蓝',
     description: '灵感源自 CF-Server-Monitor Ocean 预设，沉静海蓝底色与靛蓝微光。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'dark',
     previewColors: ['#08131f', '#0f2033', '#38bdf8'],
     tags: ['深海', 'CFSM配色', '深色'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'radial-gradient(circle at 80% 10%, #102a43 0%, #08131f 60%, #040b14 100%)',
       '--sp-surface-card': 'rgba(15, 32, 51, 0.78)',
@@ -197,13 +197,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'emerald-forest',
     name: 'Emerald Forest 翡翠极光',
     description: '参考 CF-Server-Monitor Aurora 绿调，护眼深林绿与翠玉高亮。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'dark',
     previewColors: ['#08130f', '#0e231a', '#34d399'],
     tags: ['护眼', 'CFSM配色', '深色'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'linear-gradient(145deg, #08130f 0%, #0b1d15 55%, #050d0a 100%)',
       '--sp-surface-card': 'rgba(14, 35, 26, 0.80)',
@@ -221,13 +221,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'nebula-violet',
     name: 'Nebula Violet 星云紫韵',
     description: '深空紫罗兰与霓虹粉紫渐变，适合赛博与极客风格主页。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'dark',
     previewColors: ['#0d0916', '#1a1329', '#c4b5fd'],
     tags: ['星云', 'CFSM配色', '深色'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'radial-gradient(circle at 15% 25%, #23153d 0%, #0d0916 60%, #07050c 100%)',
       '--sp-surface-card': 'rgba(26, 19, 41, 0.80)',
@@ -245,13 +245,13 @@ export const BUILTIN_THEMES: ThemeManifestItem[] = [
     id: 'graphite-pro',
     name: 'Graphite Pro 石墨专业',
     description: '低饱和石墨灰中性色调，专注高效信息检索与长期使用。',
-    author: 'Sun-Panel CF',
+    author: 'Solis-Panel',
     version: '1.2.0',
     source: 'builtin',
     mode: 'dark',
     previewColors: ['#0d1014', '#171c23', '#94a3b8'],
     tags: ['极简', '专业', '深色'],
-    compatibleWith: 'sun-panel-cf',
+    compatibleWith: 'solis-panel',
     tokens: {
       '--sp-surface': 'linear-gradient(160deg, #0d1014 0%, #131820 55%, #0a0c10 100%)',
       '--sp-surface-card': 'rgba(23, 28, 35, 0.84)',
@@ -337,7 +337,9 @@ function normalizeRemoteTheme(raw: Record<string, unknown>, idx: number): ThemeM
 
   const targetApp = typeof raw.targetApp === 'string' ? raw.targetApp : ''
   const compatibleWith =
-    raw.tokens || targetApp === 'sun-panel-cf' ? 'sun-panel-cf' : 'cfsm-theme-store'
+    raw.tokens || targetApp === 'solis-panel' || targetApp === 'sun-panel-cf'
+      ? 'solis-panel'
+      : 'cfsm-theme-store'
 
   return {
     id,
@@ -415,7 +417,7 @@ export async function fetchThemeStore(env: Env, forceRefresh = false): Promise<T
   if (isSafeExternalUrl(sourceUrl)) {
     try {
       const res = await fetch(sourceUrl, {
-        headers: { 'User-Agent': 'Sun-Panel-CF-Theme-Store/1.2' },
+        headers: { 'User-Agent': 'Solis-Panel-Theme-Store/1.2' },
         signal: AbortSignal.timeout(8000),
       })
       if (res.ok) {
@@ -510,7 +512,7 @@ export async function fetchGitHubThemeCommits(repoUrl: string): Promise<ThemeVer
     const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?per_page=10`
     const res = await fetch(apiUrl, {
       headers: {
-        'User-Agent': 'Sun-Panel-CF-Theme-Store/1.2',
+        'User-Agent': 'Solis-Panel-Theme-Store/1.2',
         Accept: 'application/vnd.github+json',
       },
       signal: AbortSignal.timeout(8000),

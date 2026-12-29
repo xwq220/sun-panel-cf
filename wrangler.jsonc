@@ -3,8 +3,8 @@
   // Cloudflare Workers 网页部署配置（参考 CF-Server-Monitor 零命令行部署方案）
   // 1. 直接在 Cloudflare Dashboard 连接 GitHub 仓库或点击一键部署即可自动构建上线
   // 2. keep_vars = true 确保在 Cloudflare 控制台配置的环境变量与密钥不会在重新部署时被覆盖
-  // 3. 省略 database_id 时，Wrangler v4 与 Cloudflare 控制台会自动创建/绑定名为 sun-panel-db 的 D1 数据库
-  "name": "sun-panel-cf",
+  // 3. 省略 database_id 时，Wrangler v4 与 Cloudflare 控制台会自动创建/绑定名为 solis-panel-db 的 D1 数据库
+  "name": "solis-panel",
   "main": "worker/index.ts",
   "compatibility_date": "2025-02-24",
   "compatibility_flags": ["nodejs_compat"],
@@ -24,7 +24,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "sun-panel-db",
+      "database_name": "solis-panel-db",
       "migrations_dir": "migrations"
     }
   ],
@@ -33,7 +33,7 @@
   // "r2_buckets": [
   //   {
   //     "binding": "BUCKET",
-  //     "bucket_name": "sun-panel-assets"
+  //     "bucket_name": "solis-panel-assets"
   //   }
   // ],
   // [可选] Cloudflare KV 缓存（用于会话与探针/主题缓存加速；未绑定时自动降级为内存与 D1 持久化）
@@ -48,8 +48,8 @@
     "crons": ["*/5 * * * *"]
   },
   "vars": {
-    "APP_NAME": "Sun-Panel CF",
-    "APP_VERSION": "1.2.0-cf",
+    "APP_NAME": "Solis-Panel",
+    "APP_VERSION": "1.2.0",
     "PUBLIC_MODE_ENABLED": "true",
     "THEME_STORE_URL": "https://raw.githubusercontent.com/huilang-me/CFSM-Theme-Store/refs/heads/main/themes.json",
     "PROBE_CACHE_TTL_SECONDS": "60",

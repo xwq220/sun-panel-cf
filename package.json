@@ -1,8 +1,8 @@
 {
-  "name": "sun-panel-cf",
+  "name": "solis-panel",
   "version": "1.2.0",
   "private": true,
-  "description": "Sun-Panel 导航面板 Cloudflare Workers 免费版原生移植（Hono + Vue 3 + D1 + 可选 R2/KV），支持 CF 网页一键部署、主题商店与 CF-Server-Monitor 探针集成",
+  "description": "Solis-Panel — 基于 Cloudflare Workers 免费版的轻量导航面板（Hono + Vue 3 + D1 + 可选 R2/KV），灵感源自 Sun-Panel 与 CF-Server-Monitor，支持网页一键部署、主题商店、微应用小部件与探针集成",
   "scripts": {
     "dev": "vite",
     "dev:worker": "wrangler dev",
@@ -12,8 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.worker.json && vue-tsc --noEmit -p tsconfig.json",
     "check:worker": "npx wrangler deploy --dry-run --outdir=.wrangler/dry-run",
     "deploy": "npm run build:frontend && wrangler deploy",
-    "db:init:local": "wrangler d1 migrations apply sun-panel-db --local",
-    "db:init:remote": "wrangler d1 migrations apply sun-panel-db --remote"
+    "db:init:local": "wrangler d1 migrations apply solis-panel-db --local",
+    "db:init:remote": "wrangler d1 migrations apply solis-panel-db --remote"
   },
   "dependencies": {
     "hono": "^4.7.4",

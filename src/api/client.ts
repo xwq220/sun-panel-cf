@@ -4,15 +4,21 @@ export interface ApiResponse<T = unknown> {
   data: T
 }
 
-const TOKEN_KEY = 'sp_cf_token'
+const TOKEN_KEY = 'solis_panel_token'
+const LEGACY_TOKEN_KEY = 'sp_cf_token'
 
 export function getStoredToken(): string {
-  return localStorage.getItem(TOKEN_KEY) || ''
+  return localStorage.getItem(TOKEN_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY) || ''
 }
 
 export function setStoredToken(token: string) {
-  if (token) localStorage.setItem(TOKEN_KEY, token)
-  else localStorage.removeItem(TOKEN_KEY)
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token)
+    localStorage.removeItem(LEGACY_TOKEN_KEY)
+  } else {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(LEGACY_TOKEN_KEY)
+  }
 }
 
 async function request<T>(

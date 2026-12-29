@@ -37,7 +37,7 @@ function getMem<T>(key: string): T | null {
 }
 
 function buildCacheApiRequest(key: string): Request {
-  return new Request(`https://sp-cf-cache.internal/${encodeURIComponent(key)}`, { method: 'GET' })
+  return new Request(`https://solis-panel-cache.internal/${encodeURIComponent(key)}`, { method: 'GET' })
 }
 
 export async function cacheGet<T>(env: Env, key: string): Promise<T | null> {

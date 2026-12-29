@@ -7,7 +7,7 @@ type HonoEnv = { Bindings: Env; Variables: AppVariables }
 
 /**
  * Lightweight Remote MCP Server (Model Context Protocol - JSON-RPC 2.0 Streamable HTTP).
- * Allows AI clients (Claude Desktop, Cursor, Antigravity, etc.) to manage Sun-Panel CF
+ * Allows AI clients (Claude Desktop, Cursor, Antigravity, etc.) to manage Solis-Panel
  * groups, navigation cards, and query CF-Server-Monitor probe telemetry directly using
  * the user's OpenAPI token (`Authorization: Bearer sp_...`).
  */
@@ -24,7 +24,7 @@ interface JsonRpcRequest {
 const MCP_TOOLS = [
   {
     name: 'list_groups',
-    description: 'List all navigation card groups for the authenticated Sun-Panel CF user.',
+    description: 'List all navigation card groups for the authenticated Solis-Panel user.',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
@@ -102,8 +102,8 @@ function rpcError(id: string | number | null | undefined, code: number, message:
 
 mcpRoutes.get('/', (c) =>
   c.json({
-    name: 'sun-panel-cf-mcp',
-    version: c.env.APP_VERSION || '1.2.0-cf',
+    name: 'solis-panel-mcp',
+    version: c.env.APP_VERSION || '1.2.0',
     protocol: 'MCP Streamable HTTP (JSON-RPC 2.0)',
     auth: 'Authorization: Bearer <OpenAPI Token>',
     tools: MCP_TOOLS.map((t) => t.name),
@@ -127,8 +127,8 @@ mcpRoutes.post('/', requireOpenApiToken, async (c) => {
         protocolVersion: '2025-03-26',
         capabilities: { tools: {} },
         serverInfo: {
-          name: 'sun-panel-cf',
-          version: c.env.APP_VERSION || '1.2.0-cf',
+          name: 'solis-panel',
+          version: c.env.APP_VERSION || '1.2.0',
         },
       }),
     )

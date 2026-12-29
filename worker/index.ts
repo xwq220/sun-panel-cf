@@ -25,7 +25,7 @@ const app = new Hono<HonoEnv>()
 
 // Global error boundary: never leak stack traces or return naked 500 on malformed requests
 app.onError((err, c) => {
-  console.error('[Sun-Panel CF Error]', err)
+  console.error('[Solis-Panel Error]', err)
   if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/openapi/')) {
     return fail(c, ERR.INTERNAL_ERROR, '服务器内部错误，请稍后重试')
   }
@@ -87,8 +87,8 @@ app.use('*', async (c, next) => {
 app.get('/api/health', (c) =>
   ok(c, {
     status: 'healthy',
-    app: c.env.APP_NAME || 'Sun-Panel CF',
-    version: c.env.APP_VERSION || '1.2.0-cf',
+    app: c.env.APP_NAME || 'Solis-Panel',
+    version: c.env.APP_VERSION || '1.2.0',
     runtime: 'cloudflare-workers',
     bindings: {
       d1: Boolean(c.env.DB),
@@ -189,7 +189,7 @@ async function getCachedSiteMeta(env: Env): Promise<{ title: string; faviconUrl:
   const cached = await cacheGet<{ title: string; faviconUrl: string }>(env, SITE_SETTING_CACHE_KEY)
   if (cached) return cached
 
-  let title = env.APP_NAME || 'Sun-Panel CF'
+  let title = env.APP_NAME || 'Solis-Panel'
   let faviconUrl = '/favicon.ico'
   if (env.DB) {
     const row = await env.DB.prepare('SELECT config_value FROM system_setting WHERE config_name = ?')

@@ -1,5 +1,5 @@
--- Cloudflare D1 Schema for Sun-Panel CF
--- Mapped from hslr-s/sun-panel SQLite GORM models
+-- Cloudflare D1 Schema for Solis-Panel
+-- Inspired by hslr-s/sun-panel data models
 
 CREATE TABLE IF NOT EXISTS user (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

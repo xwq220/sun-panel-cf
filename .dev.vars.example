@@ -4,8 +4,8 @@
 # [可选] HMAC-SHA256 JWT 签名密钥（建议 32 位以上随机字符串；未配置时首次启动会自动生成随机密钥并写入 D1）
 JWT_SECRET=replace-with-a-strong-random-32-char-secret
 
-# [可选] 首次自动初始化 D1 数据库时的默认管理员账号与密码（不填则默认 admin@sun.panel / 12345678）
-# ADMIN_USERNAME=admin@sun.panel
+# [可选] 首次自动初始化 D1 数据库时的默认管理员账号与密码（不填则默认 admin@solis.panel / 12345678）
+# ADMIN_USERNAME=admin@solis.panel
 # ADMIN_PASSWORD=your-strong-initial-password
 
 # [可选] Cloudflare Turnstile 登录人机验证 Secret Key（配合后台「站点设置」中的 Site Key 启用）

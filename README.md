@@ -1,21 +1,21 @@
 <div align="center">
 
-# Sun-Panel CF
+# Solis-Panel
 
-基于 Cloudflare Workers 免费额度原生重构的 [Sun-Panel](https://github.com/hslr-s/sun-panel) 导航面板，融合 [CF-Server-Monitor](https://github.com/huilang-me/CF-Server-Monitor) 风格的 **Cloudflare 网页端零命令行部署**、**主题商店与第三方主题反代预览** 以及 **服务器探针集成**。
+基于 Cloudflare Workers 免费额度构建的轻量全栈导航面板，灵感源自 [Sun-Panel](https://github.com/hslr-s/sun-panel)，融合 [CF-Server-Monitor](https://github.com/huilang-me/CF-Server-Monitor) 风格的 **Cloudflare 网页端零命令行部署**、**主题商店与第三方主题反代预览** 以及 **服务器探针集成**。
 
 [![Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![Hono](https://img.shields.io/badge/Hono-4.x-ff5a1f?style=flat-square)](https://hono.dev/)
 [![License](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](#开源协议)
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/xwq220/sun-panel-cf)
+[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/xwq220/solis-panel)
 
 </div>
 
 ## 项目简介
 
-**Sun-Panel CF** 是开源导航面板 `hslr-s/sun-panel` 的 Cloudflare Serverless 原生移植版，采用 **Hono + TypeScript + Vue 3 + Vite + Cloudflare D1** 架构，全栈部署在单个 Cloudflare Worker 中，零服务器成本即可稳定运行。
+**Solis-Panel** 是面向 Cloudflare Serverless 免费额度原生重构的导航面板与数字仪表盘，采用 **Hono + TypeScript + Vue 3 + Vite + Cloudflare D1** 架构，全栈部署在单个 Cloudflare Worker 中，零服务器成本即可稳定运行。
 
 参考 `huilang-me/CF-Server-Monitor` 的成熟实践，本项目针对 Cloudflare 免费版做了深度优化：
 
@@ -40,7 +40,7 @@ flowchart LR
 | 层级 | Cloudflare 资源 | 是否必需 | 说明 |
 | --- | --- | --- | --- |
 | 前端界面 | **Workers Static Assets** (`dist/client`) | 必需（自动托管） | Vue 3 + Vite 6 + Tailwind CSS + Pinia |
-| 后端 API | **Cloudflare Workers + Hono** (`worker/index.ts`) | 必需（自动托管） | Sun-Panel REST API、OpenAPI v1、探针适配器与主题商店 |
+| 后端 API | **Cloudflare Workers + Hono** (`worker/index.ts`) | 必需（自动托管） | Solis-Panel REST API、OpenAPI v1、Remote MCP、探针适配器与主题商店 |
 | 数据库 | **Cloudflare D1** (`DB`) | 必需（自动创建） | 首次访问自动建表并写入种子数据，免费版 5 GB |
 | 图床存储 | **Cloudflare R2** (`BUCKET`) | 可选 | 绑定后支持本地上传图标/壁纸至 `/uploads/*`；未绑定时可使用外链与文字图标 |
 | 边缘缓存 | **Cloudflare KV** (`KV`) | 可选 | 绑定后加速会话与探针/主题缓存；未绑定时自动降级为内存与 D1 存储 |
@@ -53,11 +53,11 @@ flowchart LR
 ### 方式一：Cloudflare 控制台连接 GitHub 仓库（推荐，零命令行）
 
 1. 点击右上角 **Fork** 将本仓库复刻到你的 GitHub 账号下。
-2. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)，进入 **Workers & Pages** → **创建（Create）** → **导入 Git 存储库**，选择你 Fork 后的 `sun-panel-cf` 仓库。
+2. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)，进入 **Workers & Pages** → **创建（Create）** → **导入 Git 存储库**，选择你 Fork 后的 `solis-panel` 仓库。
 3. 填写构建配置：
    - **构建命令（Build command）**：`npm run build:frontend`（或 `npm run build`）
    - **部署命令（Deploy command）**：`npx wrangler deploy`
-4. 点击 **保存并部署**。Wrangler v4 会自动读取 `wrangler.jsonc` 并创建/绑定名为 `sun-panel-db` 的 D1 数据库。
+4. 点击 **保存并部署**。Wrangler v4 会自动读取 `wrangler.jsonc` 并创建/绑定名为 `solis-panel-db` 的 D1 数据库。
 5. 部署完成后，建议在 Worker 的 **Settings → Variables and Secrets** 中添加环境变量：
    - `JWT_SECRET`（强烈建议）：32 位以上随机字符串，用于签发登录令牌。
    - `ADMIN_PASSWORD`（可选）：自定义首次初始化的管理员密码（未设置时默认为 `12345678`）。
@@ -67,7 +67,7 @@ flowchart LR
 
 点击下方按钮直接通过 Cloudflare 网页向导部署：
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/xwq220/sun-panel-cf)
+[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/xwq220/solis-panel)
 
 部署时请确认：
 - 构建命令保持 `npm run build:frontend`
@@ -78,7 +78,7 @@ flowchart LR
 适合希望完全通过 GitHub Actions 托管构建与发布的用户（已内置 `.github/workflows/deploy.yml`）：
 
 1. Fork 本仓库。
-2. 在 Cloudflare 控制台创建一个 D1 数据库（建议命名 `sun-panel-db`），记录其 **Database ID**。
+2. 在 Cloudflare 控制台创建一个 D1 数据库（建议命名 `solis-panel-db`），记录其 **Database ID**。
 3. 在 Cloudflare 获取 **Account ID**，并创建一个具备 **Workers 编辑** 与 **D1 编辑** 权限的 **API Token**。
 4. 在你的 GitHub 仓库中进入 **Settings → Secrets and variables → Actions**，添加以下 Secrets：
 
@@ -87,7 +87,7 @@ flowchart LR
 | `CF_API_TOKEN` | 是 | Cloudflare API Token |
 | `CF_ACCOUNT_ID` | 是 | Cloudflare Account ID |
 | `D1_DATABASE_ID` | 否 | D1 数据库 ID（留空时由 Wrangler v4 自动按名称匹配/创建） |
-| `WORKER_NAME` | 否 | 自定义 Worker 名称（默认 `sun-panel-cf`） |
+| `WORKER_NAME` | 否 | 自定义 Worker 名称（默认 `solis-panel`） |
 | `KV_NAMESPACE_ID` | 否 | 可选 KV 命名空间 ID（启用边缘缓存加速） |
 | `R2_BUCKET_NAME` | 否 | 可选 R2 存储桶名称（启用本地图片上传） |
 | `THEME_STORE_URL` | 否 | 可选自定义主题商店 `themes.json` 地址 |
@@ -119,7 +119,7 @@ npm run deploy
 
 | 项目 | 默认值 |
 | --- | --- |
-| 用户名 | `admin@sun.panel` |
+| 用户名 | `admin@solis.panel` |
 | 密码 | `12345678` |
 
 > **安全提示**：首次登录后请立即在右上角 **设置 → API & 密码** 中修改管理员密码，并在 Cloudflare 控制台配置强随机 `JWT_SECRET`。
@@ -143,7 +143,7 @@ npm run deploy
 
 ### 2. 社区主题商店与自定义清单源
 - 兼容 `CFSM-Theme-Store` 清单规范（`{ "schema": 1, "themes": [...] }`），支持搜索、按 Star 排序、GitHub Commit 历史版本拉取与更新日志查看。
-- 管理员可在主题商店底部折叠区 **自定义远程商店清单源（`themes.json`）**，接入自己维护的 Sun-Panel 主题仓库。
+- 管理员可在主题商店底部折叠区 **自定义远程商店清单源（`themes.json`）**，接入自己维护的 Solis-Panel 主题仓库。
 
 ### 3. 第三方 GitHub 前端主题反代与防锁死机制
 - 管理员可在主题商店中输入任意 GitHub 主题目录地址（格式：`https://github.com/作者/仓库/tree/分支或CommitID`，根目录需含 `index.html` 与 `assets/`），通过 Cloudflare Worker 边缘缓存反代加载。
@@ -194,23 +194,26 @@ A：直接在地址栏访问 `https://你的域名/?builtin=1` 即可强制加�
 ## 项目结构
 
 ```text
-sun-panel-cf/
+solis-panel/
 ├── .github/workflows/deploy.yml   # GitHub Actions 自动部署工作流
 ├── migrations/                    # D1 SQL 迁移与种子脚本（本地参考）
 ├── public/                        # 静态图标与 Logo
 ├── src/                           # Vue 3 + TypeScript + Tailwind 前端源码
 │   ├── api/client.ts              # 统一 API 客户端
-│   ├── components/                # 主题商店、探针抽屉、设置与卡片编辑弹窗
+│   ├── components/                # 主题商店、探针抽屉、设置、微应用与卡片/分组编辑弹窗
+│   ├── composables/               # 智能网选探测等组合式函数
 │   ├── stores/app.ts              # Pinia 全局状态管理
 │   ├── themes/applyTheme.ts       # CSS 变量与樱花/毛玻璃主题引擎
+│   ├── utils/                     # 浏览器书签 HTML 解析工具
 │   └── views/                     # 主页与登录页
 ├── worker/                        # Cloudflare Worker (Hono) 后端源码
-│   ├── index.ts                   # Worker 入口、自动建表中间件与主题反代
-│   ├── lib/dbInit.ts              # 零命令行 D1 自动初始化与种子数据
+│   ├── index.ts                   # Worker 入口、安全头、HTMLRewriter 与主题反代
+│   ├── lib/cache.ts               # 内存 / KV / Cache API 三级统一缓存适配层
+│   ├── lib/dbInit.ts              # 版本化零命令行 D1 自动迁移与种子数据
 │   ├── lib/themeStore.ts          # 内置 8 套主题与远程商店清单服务
 │   ├── lib/themeProxy.ts          # 第三方 GitHub 主题反代与安全预览
 │   ├── lib/probeAdapter.ts        # CF-Server-Monitor 探针适配器
-│   └── routes/                    # 系统、面板、主题、探针与 OpenAPI 路由
+│   └── routes/                    # 系统、面板、主题、探针、小部件、OpenAPI 与 MCP 路由
 └── wrangler.jsonc                 # Cloudflare Workers 网页部署配置
 ```
 

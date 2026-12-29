@@ -1,6 +1,6 @@
 /**
  * Parses standard Chrome / Edge / Firefox exported Netscape Bookmark HTML files
- * into Sun-Panel CF groups & navigation cards directly in the browser.
+ * into Solis-Panel groups & navigation cards directly in the browser.
  */
 
 export interface ParsedBookmarkPayload {

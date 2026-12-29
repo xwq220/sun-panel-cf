@@ -131,7 +131,7 @@ export interface ThemeManifestItem {
   versions?: ThemeVersionItem[]
   tokens?: Record<string, string>
   tags?: string[]
-  compatibleWith?: 'sun-panel-cf' | 'cfsm-theme-store'
+  compatibleWith?: 'solis-panel' | 'cfsm-theme-store'
 }
 
 export interface CfsmServer {

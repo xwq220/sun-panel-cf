@@ -78,7 +78,7 @@ jobs:
           }
 
           config.vars = config.vars || {};
-          config.vars.APP_VERSION = `${pkg.version}-cf`;
+          config.vars.APP_VERSION = pkg.version;
           if (process.env.THEME_STORE_URL) {
             config.vars.THEME_STORE_URL = process.env.THEME_STORE_URL;
           }

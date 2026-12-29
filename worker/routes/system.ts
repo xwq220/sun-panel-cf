@@ -492,9 +492,9 @@ systemRoutes.post('/system/monitor/getAll', allowPublicMode, async (c) => {
 
 systemRoutes.post('/about', async (c) => {
   return ok(c, {
-    versionName: c.env.APP_VERSION || '1.2.0-cf',
+    versionName: c.env.APP_VERSION || '1.2.0',
     runtime: 'Cloudflare Workers',
-    appName: c.env.APP_NAME || 'Sun-Panel CF',
+    appName: c.env.APP_NAME || 'Solis-Panel',
   })
 })
 

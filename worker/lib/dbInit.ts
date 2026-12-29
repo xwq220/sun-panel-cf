@@ -236,7 +236,7 @@ async function runDatabaseInit(env: Env): Promise<void> {
     .catch(() => ({ cnt: 0 }))
 
   if (!userCount || userCount.cnt === 0) {
-    const adminUsername = (env.ADMIN_USERNAME || 'admin@sun.panel').trim() || 'admin@sun.panel'
+    const adminUsername = (env.ADMIN_USERNAME || 'admin@solis.panel').trim() || 'admin@solis.panel'
     const customPassword = (env.ADMIN_PASSWORD || '').trim()
     const passwordHash = customPassword ? await hashPassword(customPassword) : DEFAULT_ADMIN_HASH
 
@@ -253,7 +253,7 @@ async function runDatabaseInit(env: Env): Promise<void> {
          VALUES ('global_site_setting', ?)`,
       ).bind(
         JSON.stringify({
-          title: env.APP_NAME || 'Sun-Panel CF',
+          title: env.APP_NAME || 'Solis-Panel',
           faviconUrl: '/favicon.ico',
           icp: '',
           footerText: '',
@@ -302,7 +302,7 @@ async function runDatabaseInit(env: Env): Promise<void> {
       ),
       env.DB.prepare(
         `INSERT OR IGNORE INTO item_icon (id, card_type, icon_json, title, only_name, url, lan_url, description, open_method, sort, background_color, item_icon_group_id, expand_param, user_id)
-         VALUES (2, 0, '{"itemType":1,"text":"SP","src":"","backgroundColor":"#38bdf8"}', 'Sun-Panel 开源仓库', 'sun-panel-repo', 'https://github.com/hslr-s/sun-panel', '', '原版 Go + Vue 导航面板项目', 2, 1, '#38bdf8', 2, '{"cardSize":"1x1"}', 1)`,
+         VALUES (2, 0, '{"itemType":1,"text":"SL","src":"","backgroundColor":"#38bdf8"}', 'Solis-Panel 仓库', 'solis-panel-repo', 'https://github.com/xwq220/solis-panel', '', 'Cloudflare Workers 轻量全栈导航面板', 2, 1, '#38bdf8', 2, '{"cardSize":"1x1"}', 1)`,
       ),
       env.DB.prepare(
         `INSERT OR IGNORE INTO item_icon (id, card_type, icon_json, title, only_name, url, lan_url, description, open_method, sort, background_color, item_icon_group_id, expand_param, user_id)

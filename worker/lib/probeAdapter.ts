@@ -150,7 +150,7 @@ export async function saveProbeConfig(env: Env, patch: StoredProbeSetting): Prom
 function buildHeaders(cfg: { appPassword: string; bearerToken: string }): HeadersInit {
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    'User-Agent': 'Sun-Panel-CF-Probe-Adapter/1.2',
+    'User-Agent': 'Solis-Panel-Probe-Adapter/1.2',
   }
   if (cfg.appPassword) {
     headers['X-App-Password'] = cfg.appPassword

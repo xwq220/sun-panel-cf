@@ -84,7 +84,7 @@ export function parseGitHubThemeUrl(themeUrl: string): ParsedGitHubTheme | null 
     repo,
     ref,
     rawBase: `https://raw.githubusercontent.com/${encodedPath}`,
-    cacheBase: `https://sun-panel-theme-cache.local/${encodedPath}`,
+    cacheBase: `https://solis-panel-theme-cache.local/${encodedPath}`,
   }
 }
 
@@ -176,7 +176,7 @@ async function fetchWithEdgeCache(
   }
 
   const upstream = await fetch(rawUrl, {
-    headers: { 'User-Agent': 'Sun-Panel-CF-Theme-Proxy/1.2' },
+    headers: { 'User-Agent': 'Solis-Panel-Theme-Proxy/1.2' },
   })
   if (!upstream.ok) {
     return new Response('Theme file not found', {

@@ -8,11 +8,11 @@ type HonoEnv = { Bindings: Env; Variables: AppVariables }
 export const openApiRoutes = new Hono<HonoEnv>()
 
 openApiRoutes.all('/version/get', requireOpenApiToken, (c) => {
-  return ok(c, { versionName: c.env.APP_VERSION || '1.2.0-cf', runtime: 'cloudflare-workers' })
+  return ok(c, { versionName: c.env.APP_VERSION || '1.2.0', runtime: 'cloudflare-workers' })
 })
 
 openApiRoutes.all('/version', requireOpenApiToken, (c) => {
-  return ok(c, { versionName: c.env.APP_VERSION || '1.2.0-cf', runtime: 'cloudflare-workers' })
+  return ok(c, { versionName: c.env.APP_VERSION || '1.2.0', runtime: 'cloudflare-workers' })
 })
 
 openApiRoutes.post('/itemGroup/getList', requireOpenApiToken, async (c) => {

@@ -19,7 +19,7 @@ declare global {
 const router = useRouter()
 const store = useAppStore()
 
-const username = ref('admin@sun.panel')
+const username = ref('admin@solis.panel')
 const password = ref('')
 const turnstileToken = ref('')
 const turnstileEl = ref<HTMLElement | null>(null)
@@ -88,7 +88,7 @@ async function handleSubmit() {
 
     <form class="sp-glass relative z-10 w-full max-w-sm space-y-5 p-7" @submit.prevent="handleSubmit">
       <div class="flex flex-col items-center space-y-2 text-center">
-        <img :src="store.siteSetting.faviconUrl || '/logo.png'" alt="Sun-Panel CF" class="h-12 w-12 rounded-xl object-contain" />
+        <img :src="store.siteSetting.faviconUrl || '/logo.png'" alt="Solis-Panel" class="h-12 w-12 rounded-xl object-contain" />
         <h1 class="text-xl font-bold">{{ store.siteTitle }}</h1>
         <p class="text-xs text-text-muted">Cloudflare Workers + D1 + 可选 R2 / KV</p>
       </div>
@@ -100,7 +100,7 @@ async function handleSubmit() {
       <div class="space-y-3">
         <div>
           <label class="mb-1 block text-xs text-text-muted">用户名 / 邮箱</label>
-          <input v-model="username" type="text" required class="sp-input text-sm" placeholder="admin@sun.panel" />
+          <input v-model="username" type="text" required class="sp-input text-sm" placeholder="admin@solis.panel" />
         </div>
         <div>
           <label class="mb-1 block text-xs text-text-muted">密码</label>

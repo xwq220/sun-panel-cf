@@ -699,7 +699,7 @@ function handleClose() {
                       theme.tokens
                         ? '安全 CSS 变量主题，全版本兼容'
                         : theme.compatibleWith === 'cfsm-theme-store'
-                          ? '该主题来自 CF-Server-Monitor 商店，仅建议预览或适配 Sun-Panel CF 接口的自定义主题'
+                          ? '该主题来自 CF-Server-Monitor 商店，仅建议预览或适配 Solis-Panel 接口的自定义主题'
                           : '外部 GitHub 前端反代主题'
                     "
                   >
@@ -833,7 +833,7 @@ function handleClose() {
                   v-model.trim="customThemeUrl"
                   type="text"
                   class="sp-input flex-1 text-xs"
-                  placeholder="https://github.com/Author/my-sun-panel-theme/tree/main"
+                  placeholder="https://github.com/Author/my-solis-panel-theme/tree/main"
                 />
                 <button
                   class="sp-btn sp-btn-ghost shrink-0 text-xs"
@@ -865,7 +865,7 @@ function handleClose() {
                   v-model.trim="customStoreUrlInput"
                   type="url"
                   class="sp-input flex-1 text-xs"
-                  placeholder="https://raw.githubusercontent.com/your-org/sun-panel-themes/main/themes.json"
+                  placeholder="https://raw.githubusercontent.com/your-org/solis-panel-themes/main/themes.json"
                 />
                 <button
                   class="sp-btn sp-btn-primary shrink-0 text-xs"

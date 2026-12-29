@@ -41,7 +41,7 @@ const DEFAULT_PANEL: PanelConfig = {
 }
 
 const DEFAULT_SITE_SETTING: SiteSetting = {
-  title: 'Sun-Panel CF',
+  title: 'Solis-Panel',
   faviconUrl: '/favicon.ico',
   icp: '',
   footerText: '',
@@ -81,9 +81,9 @@ export const useAppStore = defineStore('app', () => {
   const user = ref<UserInfo | null>(null)
   const visitMode = ref<0 | 1>(1) // 0 = logged in, 1 = guest/public
   const siteSetting = ref<SiteSetting>({ ...DEFAULT_SITE_SETTING })
-  const siteTitle = ref('Sun-Panel CF')
+  const siteTitle = ref('Solis-Panel')
   const bindings = ref({ d1: true, r2: false, kv: false })
-  const appVersion = ref('1.2.0-cf')
+  const appVersion = ref('1.2.0')
 
   const groups = ref<ItemGroup[]>([])
   const itemsByGroup = ref<Record<number, ItemCard[]>>({})
@@ -108,13 +108,13 @@ export const useAppStore = defineStore('app', () => {
 
   function applyBootstrapPayload(data: BootstrapResponse) {
     siteSetting.value = { ...DEFAULT_SITE_SETTING, ...(data.siteSetting || {}) }
-    siteTitle.value = siteSetting.value.title || 'Sun-Panel CF'
+    siteTitle.value = siteSetting.value.title || 'Solis-Panel'
     applySiteMeta(siteSetting.value)
 
     user.value = data.auth.user
     visitMode.value = data.auth.visitMode
     bindings.value = data.bindings || { d1: true, r2: false, kv: false }
-    appVersion.value = data.version || '1.2.0-cf'
+    appVersion.value = data.version || '1.2.0'
 
     panelConfig.value = { ...DEFAULT_PANEL, ...(data.userConfig?.panel || {}) }
     if (data.userConfig?.searchEngine?.engines?.length) {
@@ -165,7 +165,7 @@ export const useAppStore = defineStore('app', () => {
     const res = await api.post<Partial<SiteSetting>>('/api/panel/globalSetting/getSiteSetting').catch(() => null)
     if (res?.data) {
       siteSetting.value = { ...DEFAULT_SITE_SETTING, ...res.data }
-      siteTitle.value = siteSetting.value.title || 'Sun-Panel CF'
+      siteTitle.value = siteSetting.value.title || 'Solis-Panel'
       applySiteMeta(siteSetting.value)
     }
   }
@@ -173,7 +173,7 @@ export const useAppStore = defineStore('app', () => {
   async function saveSiteSetting(next: SiteSetting) {
     await api.post('/api/panel/globalSetting/saveSiteSetting', next)
     siteSetting.value = { ...next }
-    siteTitle.value = next.title || 'Sun-Panel CF'
+    siteTitle.value = next.title || 'Solis-Panel'
     applySiteMeta(siteSetting.value)
   }
 

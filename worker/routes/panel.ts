@@ -126,7 +126,7 @@ async function handleBootstrap(c: Context<HonoEnv>) {
   }
 
   const defaultSite = {
-    title: c.env.APP_NAME || 'Sun-Panel CF',
+    title: c.env.APP_NAME || 'Solis-Panel',
     faviconUrl: '/favicon.ico',
     icp: '',
     footerText: '',
@@ -165,7 +165,7 @@ async function handleBootstrap(c: Context<HonoEnv>) {
       r2: Boolean(c.env.BUCKET),
       kv: Boolean(c.env.KV),
     },
-    version: c.env.APP_VERSION || '1.2.0-cf',
+    version: c.env.APP_VERSION || '1.2.0',
   })
 }
 
@@ -612,7 +612,7 @@ panelRoutes.post('/userConfig/set', requireAuth, async (c) => {
   return ok(c)
 })
 
-// --- Config Import / Export (supports both Sun-Panel CF & original Sun-Panel formats) ---
+// --- Config Import / Export (supports both Solis-Panel & original Sun-Panel formats) ---
 panelRoutes.post('/config/export', requireAuth, async (c) => {
   const u = c.get('user')!
   const [groupsRes, itemsRes, cfgRow] = await Promise.all([
@@ -643,7 +643,7 @@ panelRoutes.post('/config/export', requireAuth, async (c) => {
 
   return ok(c, {
     schemaVersion: 2,
-    version: c.env.APP_VERSION || '1.2.0-cf',
+    version: c.env.APP_VERSION || '1.2.0',
     exportedAt: new Date().toISOString(),
     panel: cfgRow ? safeJsonParse(cfgRow.panel_json, {}) : {},
     searchEngine: cfgRow ? safeJsonParse(cfgRow.search_engine_json, {}) : {},
@@ -797,7 +797,7 @@ async function handleGetSiteSetting(c: Context<HonoEnv>) {
     .bind('global_site_setting')
     .first<{ config_value: string }>()
   const parsed = {
-    title: c.env.APP_NAME || 'Sun-Panel CF',
+    title: c.env.APP_NAME || 'Solis-Panel',
     faviconUrl: '/favicon.ico',
     icp: '',
     footerText: '',

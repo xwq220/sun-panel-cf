@@ -90,7 +90,7 @@ const mcpConfigJson = computed(() =>
   JSON.stringify(
     {
       mcpServers: {
-        'sun-panel-cf': {
+        'solis-panel': {
           url: mcpEndpointUrl.value,
           headers: {
             Authorization: `Bearer ${openApiToken.value || 'YOUR_OPENAPI_TOKEN'}`,
@@ -317,7 +317,7 @@ async function exportJson() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `sun-panel-cf-backup-${new Date().toISOString().slice(0, 10)}.json`
+  a.download = `solis-panel-backup-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(url)
   flash('配置备份已导出为 JSON 文件。')
@@ -523,7 +523,7 @@ async function logoutAllDevices() {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label class="mb-1 block text-xs text-text-muted">站点标题（同步注入 HTML Title）</label>
-                <input v-model="siteForm.title" class="sp-input text-xs" placeholder="Sun-Panel CF" />
+                <input v-model="siteForm.title" class="sp-input text-xs" placeholder="Solis-Panel" />
               </div>
               <div>
                 <label class="mb-1 block text-xs text-text-muted">站点 Favicon 图标 URL</label>

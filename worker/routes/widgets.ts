@@ -137,7 +137,7 @@ widgetRoutes.post('/checkUrls', requireAuth, async (c) => {
           method: 'HEAD',
           redirect: 'follow',
           signal: AbortSignal.timeout(4000),
-          headers: { 'User-Agent': 'Sun-Panel-CF-HealthCheck/1.2' },
+          headers: { 'User-Agent': 'Solis-Panel-HealthCheck/1.2' },
         })
         return {
           url,
