@@ -5,7 +5,6 @@ import { cacheGet, cacheSet } from './lib/cache'
 import { ensureDatabaseInitialized } from './lib/dbInit'
 import { fetchProbeSnapshot, getEffectiveProbeConfig } from './lib/probeAdapter'
 import { ERR, fail, ok } from './lib/response'
-import { tryServeExternalTheme } from './lib/themeProxy'
 import { mcpRoutes } from './routes/mcp'
 import { openApiRoutes } from './routes/openapi'
 import {
@@ -212,11 +211,8 @@ async function getCachedSiteMeta(env: Env): Promise<{ title: string; faviconUrl:
   return meta
 }
 
-// External GitHub Theme Reverse Proxy -> Fallback to Built-in Vue SPA (with dynamic HTMLRewriter title/favicon)
+// Built-in Vue SPA (with dynamic HTMLRewriter title/favicon injection)
 app.all('*', async (c) => {
-  const proxied = await tryServeExternalTheme(c.req.raw, c.env)
-  if (proxied) return proxied
-
   const assetRes = await c.env.ASSETS.fetch(c.req.raw)
   const contentType = assetRes.headers.get('content-type') || ''
   if (assetRes.ok && contentType.includes('text/html') && typeof HTMLRewriter !== 'undefined') {

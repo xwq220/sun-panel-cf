@@ -31,7 +31,7 @@ export interface ItemGroup {
 }
 
 export interface ItemIconMeta {
-  itemType: number // 1: text, 2: image url, 3: iconify
+  itemType: number // 1: text, 2: image url / dashboard-icons, 3: iconify
   src?: string
   text?: string
   iconifyName?: string
@@ -39,12 +39,14 @@ export interface ItemIconMeta {
 }
 
 export type CardSize = '1x1' | '2x1' | '2x2'
-export type WidgetType = 'probe' | 'weather' | 'notes'
+export type WidgetType = 'probe' | 'weather' | 'notes' | 'countdown'
 
 export interface CardExpandParam {
   cardSize?: CardSize
   widgetType?: WidgetType
   widgetCity?: string
+  countdownTitle?: string
+  countdownDate?: string
   [key: string]: unknown
 }
 
@@ -100,38 +102,33 @@ export interface CustomSnippet {
   updatedAt?: number
 }
 
-export interface ThemeVersionItem {
-  version: string
-  commitId: string
-  releaseDate?: string
-  changelog?: string
-  themeUrl: string
-}
+export type AmbientEffect = 'none' | 'aurora' | 'sakura' | 'stars'
+export type CardStyleMode = 'detailed' | 'minimal' | 'compact'
 
 export interface ThemeOptions {
+  cardStyle?: CardStyleMode
+  gridCols?: 'auto' | 4 | 5 | 6
+  cardRadius?: number
+  glassBlur?: number
+  ambientEffect?: AmbientEffect
+  wallpaperPreset?: string
+  wallpaperDim?: number
   sakuraEffect?: boolean
   compactCards?: boolean
-  glassBlur?: number
 }
 
 export interface ThemeManifestItem {
   id: string
   name: string
+  subtitle?: string
   description: string
   author: string
   version: string
-  source: 'builtin' | 'remote'
-  mode: 'light' | 'dark' | 'auto'
+  source: 'builtin'
+  mode: 'light' | 'dark'
   previewColors: [string, string, string]
-  previewUrl?: string
-  repoUrl?: string
-  themeUrl?: string
-  manifestUrl?: string
-  stars?: number
-  versions?: ThemeVersionItem[]
-  tokens?: Record<string, string>
+  tokens: Record<string, string>
   tags?: string[]
-  compatibleWith?: 'solis-panel' | 'cfsm-theme-store'
 }
 
 export interface CfsmServer {

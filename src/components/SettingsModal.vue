@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
+  Activity,
   Bookmark,
   Bot,
   Code2,
   Copy,
+  Database,
   Download,
   Globe,
+  HardDrive,
+  Image as ImageIcon,
   KeyRound,
+  LayoutDashboard,
   LogOut,
+  Palette,
   Plus,
   Search,
   Settings,
@@ -19,29 +25,44 @@ import {
   X,
 } from 'lucide-vue-next'
 import { api } from '@/api/client'
+import { useToast } from '@/composables/useToast'
 import { useAppStore } from '@/stores/app'
 import type { CustomSnippet, SearchEngine, SiteSetting, UploadedFileItem, UserInfo } from '@/types'
 import { parseBrowserBookmarksHtml } from '@/utils/bookmarkParser'
+
+type TabId = 'overview' | 'site' | 'search' | 'probe' | 'files' | 'backup' | 'custom' | 'users' | 'security'
 
 const props = defineProps<{
   initialTab?: TabId
 }>()
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; openAppearance: [] }>()
 const store = useAppStore()
+const toast = useToast()
 
-type TabId = 'site' | 'search' | 'probe' | 'files' | 'backup' | 'custom' | 'users' | 'security'
-const activeTab = ref<TabId>(props.initialTab || 'site')
-const notice = ref('')
-const isError = ref(false)
+const activeTab = ref<TabId>(props.initialTab || 'overview')
 
-function flash(msg: string, err = false) {
-  notice.value = msg
-  isError.value = err
-  setTimeout(() => {
-    if (notice.value === msg) notice.value = ''
-  }, 4500)
-}
+const POPULAR_ENGINES: Array<{ name: string; url: string }> = [
+  { name: 'Google', url: 'https://www.google.com/search?q=%s' },
+  { name: 'Bing', url: 'https://www.bing.com/search?q=%s' },
+  { name: '百度', url: 'https://www.baidu.com/s?wd=%s' },
+  { name: 'GitHub', url: 'https://github.com/search?q=%s' },
+  { name: 'Bilibili', url: 'https://search.bilibili.com/all?keyword=%s' },
+  { name: '知乎', url: 'https://www.zhihu.com/search?q=%s' },
+  { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s' },
+  { name: 'Perplexity', url: 'https://www.perplexity.ai/search?q=%s' },
+]
+
+// --- Stats for Overview ---
+const totalCardCount = computed(() =>
+  Object.values(store.itemsByGroup).reduce((sum, list) => sum + list.length, 0),
+)
+const totalWidgetCount = computed(() =>
+  Object.values(store.itemsByGroup).reduce(
+    (sum, list) => sum + list.filter((i) => i.cardType === 1).length,
+    0,
+  ),
+)
 
 // --- Site & Panel Settings ---
 const siteForm = ref<SiteSetting>({ ...store.siteSetting })
@@ -55,7 +76,7 @@ const panelForm = ref({
   backgroundVideo: store.panelConfig.backgroundVideo || '',
 })
 
-// --- Search Engines (Unlimited!) ---
+// --- Search Engines ---
 const newEngine = ref({ name: '', url: '' })
 
 // --- Probe Config ---
@@ -103,6 +124,34 @@ const mcpConfigJson = computed(() =>
   ),
 )
 
+const navGroups = computed(() => {
+  const admin = store.isAdmin()
+  return [
+    {
+      label: '工作台',
+      items: [{ id: 'overview' as TabId, label: '系统概览', icon: LayoutDashboard }],
+    },
+    {
+      label: '个性与内容',
+      items: [
+        { id: 'site' as TabId, label: '站点与主页', icon: Globe },
+        { id: 'search' as TabId, label: '搜索引擎', icon: Search },
+        { id: 'files' as TabId, label: 'R2 图库', icon: ImageIcon },
+        ...(admin ? [{ id: 'custom' as TabId, label: '代码片段', icon: Code2 }] : []),
+      ],
+    },
+    {
+      label: '集成与系统',
+      items: [
+        ...(admin ? [{ id: 'probe' as TabId, label: '服务器探针', icon: Activity }] : []),
+        { id: 'backup' as TabId, label: '备份与书签', icon: Bookmark },
+        ...(admin ? [{ id: 'users' as TabId, label: '账号与权限', icon: Users }] : []),
+        { id: 'security' as TabId, label: '安全 & MCP', icon: ShieldCheck },
+      ],
+    },
+  ]
+})
+
 onMounted(async () => {
   await Promise.all([loadFiles(), loadOpenApi()])
   if (store.isAdmin()) {
@@ -130,33 +179,33 @@ async function saveSiteAndPanel() {
       backgroundVideo: panelForm.value.backgroundVideo.trim(),
     }
     await store.saveUserConfig()
-    flash('站点与主页配置已保存生效。')
+    toast.success('站点与主页配置已保存生效')
   } catch (e) {
-    flash(e instanceof Error ? e.message : '保存失败', true)
+    toast.error(e instanceof Error ? e.message : '保存失败')
   }
 }
 
-async function addSearchEngine() {
-  const name = newEngine.value.name.trim()
-  const url = newEngine.value.url.trim()
+async function addSearchEngine(preset?: { name: string; url: string }) {
+  const name = (preset ? preset.name : newEngine.value.name).trim()
+  const url = (preset ? preset.url : newEngine.value.url).trim()
   if (!name || !url.includes('%s')) {
-    flash('请填写搜索引擎名称，且 URL 必须包含 %s 作为搜索词占位符。', true)
+    toast.error('请填写搜索引擎名称，且 URL 必须包含 %s 占位符')
     return
   }
-  const engine: SearchEngine = {
-    id: `eng_${Date.now()}`,
-    name,
-    url,
+  if (store.searchEngineConfig.engines.some((e) => e.url === url)) {
+    toast.info(`「${name}」已在搜索引擎列表中`)
+    return
   }
+  const engine: SearchEngine = { id: `eng_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, name, url }
   store.searchEngineConfig.engines = [...store.searchEngineConfig.engines, engine]
-  newEngine.value = { name: '', url: '' }
+  if (!preset) newEngine.value = { name: '', url: '' }
   await store.saveUserConfig()
-  flash(`已添加搜索引擎「${name}」。`)
+  toast.success(`已添加搜索引擎「${name}」`)
 }
 
 async function removeSearchEngine(id: string) {
   if (store.searchEngineConfig.engines.length <= 1) {
-    flash('至少需要保留一个搜索引擎。', true)
+    toast.error('至少需要保留一个搜索引擎')
     return
   }
   store.searchEngineConfig.engines = store.searchEngineConfig.engines.filter((e) => e.id !== id)
@@ -164,13 +213,13 @@ async function removeSearchEngine(id: string) {
     store.searchEngineConfig.currentId = store.searchEngineConfig.engines[0].id
   }
   await store.saveUserConfig()
-  flash('已删除搜索引擎。')
+  toast.success('已删除搜索引擎')
 }
 
 async function setDefaultEngine(id: string) {
   store.searchEngineConfig.currentId = id
   await store.saveUserConfig()
-  flash('已更新默认搜索引擎。')
+  toast.success('已更新默认搜索引擎')
 }
 
 async function loadProbeCfg() {
@@ -205,12 +254,12 @@ async function saveProbeCfg() {
     probeForm.value.bearerToken = ''
     await store.loadProbeSnapshot(true)
     if (res.data.reachable) {
-      flash(`已保存并成功连接探针！检测到 ${res.data.serverCount} 台服务器节点。`)
+      toast.success(`已保存并连接探针！检测到 ${res.data.serverCount} 台服务器节点`)
     } else {
-      flash(`已保存配置。${res.data.error || '暂时无法连接到 CF-Server-Monitor。'}`, true)
+      toast.error(`已保存配置：${res.data.error || '暂时无法连接到 CF-Server-Monitor'}`)
     }
   } catch (e) {
-    flash(e instanceof Error ? e.message : '保存探针配置失败', true)
+    toast.error(e instanceof Error ? e.message : '保存探针配置失败')
   }
 }
 
@@ -228,14 +277,12 @@ async function onFileSelected(event: Event) {
     const fd = new FormData()
     fd.append('imgfile', file)
     fd.append('type', '2')
-    if (store.isAdmin() && uploadAsPublic.value) {
-      fd.append('isPublic', '1')
-    }
+    if (store.isAdmin() && uploadAsPublic.value) fd.append('isPublic', '1')
     await api.upload('/api/file/uploadImg', fd)
     await loadFiles()
-    flash('图片已上传至 Cloudflare R2。')
+    toast.success('图片已上传至 Cloudflare R2')
   } catch (e) {
-    flash(e instanceof Error ? e.message : '上传失败', true)
+    toast.error(e instanceof Error ? e.message : '上传失败')
   } finally {
     uploading.value = false
     input.value = ''
@@ -245,18 +292,31 @@ async function onFileSelected(event: Event) {
 async function toggleFilePublic(item: UploadedFileItem) {
   await api.post('/api/file/togglePublic', { id: item.id, isPublic: !item.isPublic })
   await loadFiles()
-  flash(!item.isPublic ? '已设为公共图库（所有账号可见）。' : '已设为私有图片。')
+  toast.success(!item.isPublic ? '已设为公共图库' : '已设为私有图片')
 }
 
-async function deleteFile(id: number) {
-  await api.post('/api/file/deletes', { ids: [id] })
+async function deleteFile(item: UploadedFileItem) {
+  const ok = await toast.confirm({
+    title: '删除文件',
+    message: `确定从 Cloudflare R2 中永久删除「${item.fileName}」吗？`,
+    confirmText: '删除文件',
+    danger: true,
+  })
+  if (!ok) return
+  await api.post('/api/file/deletes', { ids: [item.id] })
   await loadFiles()
-  flash('已从 R2 中删除文件。')
+  toast.success('文件已删除')
+}
+
+function fmtBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${bytes} B`
 }
 
 function copyText(text: string) {
   navigator.clipboard?.writeText(text)
-  flash('已复制到剪贴板。')
+  toast.success('已复制到剪贴板')
 }
 
 async function loadCustomCode() {
@@ -274,7 +334,7 @@ async function saveCustomCode() {
     cssContent: customCss.value,
     jsContent: customJs.value,
   })
-  flash('已保存全局自定义 CSS/JS（持久化于 D1 与边缘缓存），刷新页面即可生效。')
+  toast.success('已保存全局自定义代码，刷新页面生效')
 }
 
 async function loadSnippets() {
@@ -284,7 +344,7 @@ async function loadSnippets() {
 
 async function saveSnippet() {
   if (!snippetForm.value.name.trim()) {
-    flash('请填写代码片段名称。', true)
+    toast.error('请填写代码片段名称')
     return
   }
   await api.post('/api/panel/snippets/save', {
@@ -296,19 +356,26 @@ async function saveSnippet() {
   })
   snippetForm.value = { id: 0, name: '', type: 'css', content: '', enabled: true }
   await loadSnippets()
-  flash('代码片段已保存，刷新页面后自动注入。')
+  toast.success('代码片段已保存')
 }
 
 async function toggleSnippet(s: CustomSnippet) {
   await api.post('/api/panel/snippets/save', { ...s, enabled: !s.enabled })
   await loadSnippets()
-  flash(!s.enabled ? `已启用「${s.name}」` : `已停用「${s.name}」`)
+  toast.success(!s.enabled ? `已启用「${s.name}」` : `已停用「${s.name}」`)
 }
 
-async function deleteSnippet(id: number) {
-  await api.post('/api/panel/snippets/delete', { id })
+async function deleteSnippet(s: CustomSnippet) {
+  const ok = await toast.confirm({
+    title: '删除代码片段',
+    message: `确定删除代码片段「${s.name}」吗？`,
+    confirmText: '确认删除',
+    danger: true,
+  })
+  if (!ok) return
+  await api.post('/api/panel/snippets/delete', { id: s.id })
   await loadSnippets()
-  flash('已删除代码片段。')
+  toast.success('代码片段已删除')
 }
 
 async function exportJson() {
@@ -320,7 +387,7 @@ async function exportJson() {
   a.download = `solis-panel-backup-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(url)
-  flash('配置备份已导出为 JSON 文件。')
+  toast.success('配置备份已导出')
 }
 
 async function onImportJson(event: Event) {
@@ -336,9 +403,9 @@ async function onImportJson(event: Event) {
     )
     await store.loadGroupsAndItems()
     await store.loadUserConfig()
-    flash(`导入成功：共 ${res.data.importedGroups} 个分组、${res.data.importedItems} 张卡片。`)
+    toast.success(`导入成功：${res.data.importedGroups} 个分组、${res.data.importedItems} 张卡片`)
   } catch (e) {
-    flash(e instanceof Error ? e.message : 'JSON 备份格式无效', true)
+    toast.error(e instanceof Error ? e.message : 'JSON 备份格式无效')
   } finally {
     input.value = ''
   }
@@ -352,7 +419,7 @@ async function onImportBookmarksHtml(event: Event) {
     const html = await file.text()
     const parsed = parseBrowserBookmarksHtml(html)
     if (parsed.items.length === 0) {
-      flash('未在该 HTML 文件中解析到有效书签链接。', true)
+      toast.error('未在该 HTML 文件中解析到有效书签')
       return
     }
     const res = await api.post<{ importedGroups: number; importedItems: number }>(
@@ -364,9 +431,9 @@ async function onImportBookmarksHtml(event: Event) {
       },
     )
     await store.loadGroupsAndItems()
-    flash(`浏览器书签导入成功：${res.data.importedGroups} 个分类、${res.data.importedItems} 条书签！`)
+    toast.success(`浏览器书签导入成功：${res.data.importedGroups} 个分类、${res.data.importedItems} 条书签`)
   } catch (e) {
-    flash(e instanceof Error ? e.message : '导入书签失败', true)
+    toast.error(e instanceof Error ? e.message : '导入书签失败')
   } finally {
     input.value = ''
   }
@@ -386,9 +453,9 @@ async function createUser() {
     await api.post('/api/panel/users/create', newUser.value)
     newUser.value = { username: '', name: '', password: '', role: 2 }
     await loadUsers()
-    flash('账号创建成功。')
+    toast.success('账号创建成功')
   } catch (e) {
-    flash(e instanceof Error ? e.message : '创建账号失败', true)
+    toast.error(e instanceof Error ? e.message : '创建账号失败')
   }
 }
 
@@ -401,9 +468,9 @@ async function toggleUserRole(u: UserInfo) {
       status: u.status ?? 1,
     })
     await loadUsers()
-    flash('已更新用户角色（该用户旧登录态已自动失效）。')
+    toast.success('已更新账号角色')
   } catch (e) {
-    flash(e instanceof Error ? e.message : '更新角色失败', true)
+    toast.error(e instanceof Error ? e.message : '更新角色失败')
   }
 }
 
@@ -417,26 +484,33 @@ async function toggleUserStatus(u: UserInfo) {
       status: nextStatus,
     })
     await loadUsers()
-    flash(nextStatus === 2 ? '已禁用该账号并立即踢出登录。' : '已重新启用该账号。')
+    toast.success(nextStatus === 2 ? '已禁用该账号并强制下线' : '已重新启用该账号')
   } catch (e) {
-    flash(e instanceof Error ? e.message : '更新状态失败', true)
+    toast.error(e instanceof Error ? e.message : '更新状态失败')
   }
 }
 
-async function deleteUser(id: number) {
+async function deleteUser(u: UserInfo) {
+  const ok = await toast.confirm({
+    title: '删除账号',
+    message: `确定永久删除账号「${u.username}」及其所有分组与卡片吗？`,
+    confirmText: '确认删除',
+    danger: true,
+  })
+  if (!ok) return
   try {
-    await api.post('/api/panel/users/deletes', { userIds: [id] })
+    await api.post('/api/panel/users/deletes', { userIds: [u.id] })
     await loadUsers()
-    flash('账号已删除。')
+    toast.success('账号已删除')
   } catch (e) {
-    flash(e instanceof Error ? e.message : '删除账号失败', true)
+    toast.error(e instanceof Error ? e.message : '删除账号失败')
   }
 }
 
 async function savePublicUser(id: number | null) {
   await api.post('/api/panel/users/setPublicVisitUser', { userId: id })
   publicUserId.value = id
-  flash(id ? '已开启访客公开访问模式。' : '已关闭访客模式（未登录将强制跳转登录页）。')
+  toast.success(id ? '已开启访客公开访问模式' : '已关闭访客模式')
 }
 
 async function loadOpenApi() {
@@ -449,23 +523,28 @@ async function loadOpenApi() {
 async function refreshOpenApi() {
   const res = await api.post<{ token: string }>('/api/openApi/refreshToken')
   openApiToken.value = res.data.token
-  flash('已生成新的 OpenAPI / MCP 令牌。')
+  toast.success('已生成新的 OpenAPI / MCP 令牌')
 }
 
 async function updatePassword() {
   try {
     const res = await api.post<{ token?: string }>('/api/user/updatePassword', pwdForm.value)
-    if (res.data?.token) {
-      store.updateSessionToken(res.data.token)
-    }
+    if (res.data?.token) store.updateSessionToken(res.data.token)
     pwdForm.value = { oldPassword: '', newPassword: '' }
-    flash('密码已更新，当前会话已无缝续期，其他设备的旧令牌已全部失效。')
+    toast.success('密码已更新，其他设备旧令牌已全部失效')
   } catch (e) {
-    flash(e instanceof Error ? e.message : '修改密码失败', true)
+    toast.error(e instanceof Error ? e.message : '修改密码失败')
   }
 }
 
 async function logoutAllDevices() {
+  const ok = await toast.confirm({
+    title: '退出所有设备',
+    message: '此操作会立即吊销当前账号在所有浏览器中的登录令牌，需要重新登录。',
+    confirmText: '全部退出',
+    danger: true,
+  })
+  if (!ok) return
   await store.logout(true)
   emit('close')
 }
@@ -473,78 +552,222 @@ async function logoutAllDevices() {
 
 <template>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-5 backdrop-blur-sm"
     @click.self="emit('close')"
   >
-    <div class="sp-glass flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden">
-      <div class="flex items-center justify-between border-b border-border-main px-6 py-4">
-        <div class="flex items-center gap-2.5">
-          <Settings class="h-5 w-5 text-accent" />
-          <div>
-            <h2 class="text-lg font-semibold">系统与个性化设置</h2>
-            <p class="text-[11px] text-text-muted">
-              版本 {{ store.appVersion }} · 绑定状态：D1 ✓ / R2 {{ store.bindings.r2 ? '✓' : '未绑定' }} / KV
-              {{ store.bindings.kv ? '✓' : '自动降级' }}
-            </p>
+    <div class="sp-modal flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden md:flex-row">
+      <!-- Left Desktop Navigation Sidebar -->
+      <aside class="flex shrink-0 flex-col border-b border-border-main bg-black/15 md:w-56 md:border-b-0 md:border-r">
+        <div class="flex items-center justify-between border-b border-border-main px-5 py-4">
+          <div class="flex items-center gap-2.5">
+            <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <Settings class="h-4 w-4" />
+            </div>
+            <div>
+              <div class="text-sm font-semibold text-text-main">后台管理</div>
+              <div class="font-mono text-[10px] text-text-muted">v{{ store.appVersion }}</div>
+            </div>
+          </div>
+          <button class="sp-btn sp-btn-ghost !p-1.5 md:hidden" @click="emit('close')">
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+
+        <!-- Mobile Horizontal Tabs / Desktop Vertical Sidebar -->
+        <nav class="flex gap-1 overflow-x-auto p-2.5 md:flex-1 md:flex-col md:gap-4 md:overflow-y-auto md:p-3">
+          <div v-for="section in navGroups" :key="section.label" class="flex gap-1 md:flex-col md:gap-1">
+            <div class="hidden px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted md:block">
+              {{ section.label }}
+            </div>
+            <button
+              v-for="item in section.items"
+              :key="item.id"
+              type="button"
+              class="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition"
+              :class="
+                activeTab === item.id
+                  ? 'bg-accent text-accent-fg shadow-sm'
+                  : 'text-text-muted hover:bg-black/15 hover:text-text-main'
+              "
+              @click="activeTab = item.id"
+            >
+              <component :is="item.icon" class="h-4 w-4 shrink-0" />
+              <span>{{ item.label }}</span>
+            </button>
+          </div>
+        </nav>
+
+        <!-- Current User Card at Bottom (Desktop) -->
+        <div class="hidden border-t border-border-main p-3 md:block">
+          <div class="flex items-center gap-2.5 rounded-xl bg-black/15 px-3 py-2">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
+              {{ (store.user?.name || store.user?.username || 'A').slice(0, 1).toUpperCase() }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-xs font-medium text-text-main">{{ store.user?.name || 'Admin' }}</div>
+              <div class="truncate text-[10px] text-text-muted">{{ store.user?.role === 1 ? '管理员' : '普通用户' }}</div>
+            </div>
           </div>
         </div>
-        <button class="sp-btn sp-btn-ghost !p-2" @click="emit('close')">
-          <X class="h-4 w-4" />
-        </button>
-      </div>
+      </aside>
 
-      <!-- Navigation Tabs -->
-      <div class="flex flex-wrap gap-1 border-b border-border-main bg-black/10 px-6 py-2 text-xs">
-        <button class="sp-btn !px-3 !py-1.5" :class="activeTab === 'site' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'site'">站点与主页</button>
-        <button class="sp-btn !px-3 !py-1.5" :class="activeTab === 'search' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'search'">搜索引擎</button>
-        <button v-if="store.isAdmin()" class="sp-btn !px-3 !py-1.5" :class="activeTab === 'probe' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'probe'">探针设置</button>
-        <button class="sp-btn !px-3 !py-1.5" :class="activeTab === 'files' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'files'">图库 (R2)</button>
-        <button class="sp-btn !px-3 !py-1.5" :class="activeTab === 'backup' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'backup'">备份与书签</button>
-        <button v-if="store.isAdmin()" class="sp-btn !px-3 !py-1.5" :class="activeTab === 'custom' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'custom'">代码片段</button>
-        <button v-if="store.isAdmin()" class="sp-btn !px-3 !py-1.5" :class="activeTab === 'users' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'users'">多账号管理</button>
-        <button class="sp-btn !px-3 !py-1.5" :class="activeTab === 'security' ? 'sp-btn-primary' : 'text-text-muted'" @click="activeTab = 'security'">安全 &amp; MCP</button>
-      </div>
-
-      <div class="flex-1 space-y-4 overflow-y-auto p-6">
-        <div
-          v-if="notice"
-          class="rounded-lg px-3.5 py-2 text-xs"
-          :class="isError ? 'bg-red-500/15 text-red-300' : 'bg-accent-soft text-accent'"
-        >
-          {{ notice }}
+      <!-- Right Scrollable Main Pane -->
+      <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <!-- Pane Top Header (Desktop Close Button) -->
+        <div class="hidden items-center justify-between border-b border-border-main px-6 py-4 md:flex">
+          <div class="text-sm font-semibold text-text-main">
+            {{
+              navGroups
+                .flatMap((g) => g.items)
+                .find((i) => i.id === activeTab)?.label || '系统设置'
+            }}
+          </div>
+          <button class="sp-btn sp-btn-ghost !p-1.5" aria-label="关闭后台" @click="emit('close')">
+            <X class="h-4 w-4" />
+          </button>
         </div>
 
-        <!-- Tab 1: Site & Home Personalization -->
-        <div v-if="activeTab === 'site'" class="max-w-3xl space-y-5">
-          <div v-if="store.isAdmin()" class="space-y-3 rounded-2xl border border-border-main bg-black/15 p-4">
-            <div class="flex items-center gap-2 text-sm font-semibold">
-              <Globe class="h-4 w-4 text-accent" /> 全站品牌与登录页定制（PRO 特性）
-            </div>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs text-text-muted">站点标题（同步注入 HTML Title）</label>
-                <input v-model="siteForm.title" class="sp-input text-xs" placeholder="Solis-Panel" />
+        <div class="flex-1 overflow-y-auto p-5 sm:p-6">
+          <!-- Tab 0: System Overview Dashboard -->
+          <div v-if="activeTab === 'overview'" class="space-y-6">
+            <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+              <div class="sp-panel-section p-4">
+                <div class="text-xs text-text-muted">导航分组</div>
+                <div class="mt-1.5 text-2xl font-bold tabular-nums text-text-main">{{ store.groups.length }}</div>
               </div>
-              <div>
-                <label class="mb-1 block text-xs text-text-muted">站点 Favicon 图标 URL</label>
-                <input v-model="siteForm.faviconUrl" class="sp-input text-xs" placeholder="/favicon.ico 或 https://..." />
+              <div class="sp-panel-section p-4">
+                <div class="text-xs text-text-muted">卡片总数</div>
+                <div class="mt-1.5 text-2xl font-bold tabular-nums text-accent">{{ totalCardCount }}</div>
               </div>
-              <div>
-                <label class="mb-1 block text-xs text-text-muted">登录页自定义背景图 URL</label>
-                <input v-model="siteForm.loginBgUrl" class="sp-input text-xs" placeholder="https://... 或 /uploads/..." />
+              <div class="sp-panel-section p-4">
+                <div class="text-xs text-text-muted">微应用小部件</div>
+                <div class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-400">{{ totalWidgetCount }}</div>
               </div>
-              <div>
-                <label class="mb-1 block text-xs text-text-muted">自定义页脚文案 / ICP 备案号</label>
-                <input v-model="siteForm.footerText" class="sp-input text-xs" placeholder="例如：Powered by Cloudflare Workers" />
+              <div class="sp-panel-section p-4">
+                <div class="text-xs text-text-muted">当前主题</div>
+                <div class="mt-1.5 truncate text-base font-semibold text-text-main">
+                  {{ store.activeTheme?.name || 'Solis Dawn' }}
+                </div>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 border-t border-border-main/50 pt-3 sm:grid-cols-2">
-              <label class="flex items-center gap-2 text-xs">
-                <input v-model="siteForm.isEnableLoginCaptcha" type="checkbox" class="accent-[var(--sp-accent)]" />
-                启用 Cloudflare Turnstile 登录人机验证（需同时配 Secret 环境变量 <code>TURNSTILE_SECRET_KEY</code>）
-              </label>
-              <div>
+            <!-- Cloudflare Runtime Bindings -->
+            <div class="sp-panel-section space-y-3 p-4">
+              <div class="flex items-center gap-2 text-xs font-semibold text-text-main">
+                <Database class="h-4 w-4 text-accent" /> Cloudflare Workers 运行环境与资源绑定
+              </div>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="flex items-center justify-between rounded-xl border border-border-main bg-black/10 px-3.5 py-2.5 text-xs">
+                  <span class="text-text-muted">D1 数据库</span>
+                  <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+                    已连接 · 自动迁移
+                  </span>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-border-main bg-black/10 px-3.5 py-2.5 text-xs">
+                  <span class="text-text-muted">R2 对象存储</span>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                    :class="
+                      store.bindings.r2
+                        ? 'bg-emerald-500/15 text-emerald-400'
+                        : 'bg-amber-500/15 text-amber-400'
+                    "
+                  >
+                    {{ store.bindings.r2 ? '已绑定图床' : '可选未绑定' }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-border-main bg-black/10 px-3.5 py-2.5 text-xs">
+                  <span class="text-text-muted">KV 边缘缓存</span>
+                  <span class="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
+                    {{ store.bindings.kv ? '已启用 KV' : 'Cache API 降级' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Shortcuts -->
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <button
+                type="button"
+                class="sp-panel-section flex items-center gap-3 p-4 text-left transition hover:border-accent"
+                @click="emit('openAppearance')"
+              >
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Palette class="h-5 w-5" />
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-text-main">打开外观工坊</div>
+                  <div class="mt-0.5 text-[11px] text-text-muted">切换 8 套主题与卡片风格</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                class="sp-panel-section flex items-center gap-3 p-4 text-left transition hover:border-accent"
+                @click="activeTab = 'backup'"
+              >
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                  <Bookmark class="h-5 w-5" />
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-text-main">导入浏览器书签</div>
+                  <div class="mt-0.5 text-[11px] text-text-muted">一键迁移 Chrome/Edge 书签</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                class="sp-panel-section flex items-center gap-3 p-4 text-left transition hover:border-accent"
+                @click="activeTab = 'security'"
+              >
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
+                  <Bot class="h-5 w-5" />
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-text-main">AI MCP 接入</div>
+                  <div class="mt-0.5 text-[11px] text-text-muted">通过 AI 对话管理导航卡片</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tab 1: Site & Home Personalization -->
+          <div v-else-if="activeTab === 'site'" class="max-w-3xl space-y-5">
+            <div v-if="store.isAdmin()" class="sp-panel-section space-y-4 p-4 sm:p-5">
+              <div class="text-sm font-semibold text-text-main">全站品牌与登录页定制</div>
+              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs text-text-muted">站点标题（自动注入 HTML Title）</label>
+                  <input v-model="siteForm.title" class="sp-input text-xs" placeholder="Solis-Panel" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-text-muted">站点 Favicon 图标 URL</label>
+                  <input v-model="siteForm.faviconUrl" class="sp-input text-xs" placeholder="/favicon.svg 或 https://..." />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-text-muted">登录页自定义背景图 URL</label>
+                  <input v-model="siteForm.loginBgUrl" class="sp-input text-xs" placeholder="https://... 或 /uploads/..." />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-text-muted">页脚文案 / ICP 备案号</label>
+                  <input v-model="siteForm.footerText" class="sp-input text-xs" placeholder="例如：Powered by Cloudflare Workers" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-3 border-t border-border-main pt-3.5 sm:grid-cols-2 sm:items-center">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="font-medium text-text-main">Cloudflare Turnstile 人机验证</div>
+                    <div class="text-[11px] text-text-muted">需同时在环境变量配置 <code>TURNSTILE_SECRET_KEY</code></div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="sp-switch"
+                    :data-checked="siteForm.isEnableLoginCaptcha"
+                    @click="siteForm.isEnableLoginCaptcha = !siteForm.isEnableLoginCaptcha"
+                  >
+                    <span class="sp-switch-thumb" />
+                  </button>
+                </div>
                 <input
                   v-model="siteForm.turnstileSiteKey"
                   class="sp-input text-xs"
@@ -552,276 +775,147 @@ async function logoutAllDevices() {
                 />
               </div>
             </div>
-          </div>
 
-          <div class="space-y-3 rounded-2xl border border-border-main bg-black/15 p-4">
-            <div class="text-sm font-semibold">个人主页模块、智能网选与动态壁纸</div>
-            <div class="flex flex-wrap gap-4 text-xs">
-              <label class="flex items-center gap-1.5">
-                <input v-model="panelForm.showClock" type="checkbox" class="accent-[var(--sp-accent)]" /> 显示顶部时钟
-              </label>
-              <label class="flex items-center gap-1.5">
-                <input v-model="panelForm.showSearch" type="checkbox" class="accent-[var(--sp-accent)]" /> 显示多引擎搜索栏
-              </label>
-              <label class="flex items-center gap-1.5">
-                <input v-model="panelForm.showProbe" type="checkbox" class="accent-[var(--sp-accent)]" /> 显示探针状态入口
-              </label>
-              <label class="flex items-center gap-1.5 font-medium text-emerald-300">
-                <input v-model="panelForm.autoNetworkDetect" type="checkbox" class="accent-[var(--sp-accent)]" />
-                启用智能网选（自动检测内网可达性）
-              </label>
-            </div>
+            <div class="sp-panel-section space-y-4 p-4 sm:p-5">
+              <div class="text-sm font-semibold text-text-main">主页模块、智能网选与自定义壁纸</div>
 
-            <div v-if="panelForm.autoNetworkDetect">
-              <label class="mb-1 block text-xs text-text-muted">
-                内网探测地址（每行一个，留空则自动使用卡片中配置的内网地址进行浏览器端 1.5s 并发探测）
-              </label>
-              <textarea
-                v-model="lanProbeText"
-                rows="2"
-                class="sp-input font-mono text-xs"
-                placeholder="http://192.168.1.1&#10;http://nas.local:5000"
-              />
-            </div>
-
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs text-text-muted">自定义静态背景图 URL（支持 R2 路径）</label>
-                <input v-model="panelForm.backgroundImage" class="sp-input text-xs" placeholder="https://... 或 /uploads/..." />
-              </div>
-              <div>
-                <label class="mb-1 block text-xs text-text-muted">动态视频壁纸 URL（MP4/WebM，优先级高于图片）</label>
-                <input v-model="panelForm.backgroundVideo" class="sp-input text-xs" placeholder="https://cdn.example.com/bg.mp4" />
-              </div>
-            </div>
-          </div>
-
-          <button class="sp-btn sp-btn-primary text-xs" @click="saveSiteAndPanel">保存站点与主页配置</button>
-        </div>
-
-        <!-- Tab 2: Unlimited Search Engines -->
-        <div v-if="activeTab === 'search'" class="max-w-2xl space-y-4">
-          <div class="rounded-2xl border border-border-main bg-black/15 p-4 space-y-3">
-            <div class="flex items-center gap-2 text-sm font-semibold">
-              <Search class="h-4 w-4 text-accent" /> 添加自定义搜索引擎（已解除数量限制）
-            </div>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
-              <input v-model="newEngine.name" class="sp-input text-xs sm:col-span-1" placeholder="名称，如 百度" />
-              <input
-                v-model="newEngine.url"
-                class="sp-input text-xs sm:col-span-3"
-                placeholder="https://www.baidu.com/s?wd=%s"
-              />
-              <button class="sp-btn sp-btn-primary text-xs" @click="addSearchEngine">
-                <Plus class="h-3.5 w-3.5" /> 添加
-              </button>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <div
-              v-for="eng in store.searchEngineConfig.engines"
-              :key="eng.id"
-              class="flex items-center justify-between gap-3 rounded-xl border border-border-main bg-black/10 px-4 py-2.5 text-xs"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 font-semibold">
-                  <span>{{ eng.name }}</span>
-                  <span
-                    v-if="store.searchEngineConfig.currentId === eng.id"
-                    class="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] text-accent"
+              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div class="flex items-center justify-between rounded-xl border border-border-main bg-black/10 px-3.5 py-2.5 text-xs">
+                  <span class="text-text-main">显示顶部时钟与问候</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="sp-switch"
+                    :data-checked="panelForm.showClock"
+                    @click="panelForm.showClock = !panelForm.showClock"
                   >
-                    默认
-                  </span>
+                    <span class="sp-switch-thumb" />
+                  </button>
                 </div>
-                <div class="truncate font-mono text-[11px] text-text-muted">{{ eng.url }}</div>
+                <div class="flex items-center justify-between rounded-xl border border-border-main bg-black/10 px-3.5 py-2.5 text-xs">
+                  <span class="text-text-main">显示 Spotlight 混合搜索栏</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="sp-switch"
+                    :data-checked="panelForm.showSearch"
+                    @click="panelForm.showSearch = !panelForm.showSearch"
+                  >
+                    <span class="sp-switch-thumb" />
+                  </button>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-border-main bg-black/10 px-3.5 py-2.5 text-xs">
+                  <span class="text-text-main">显示顶栏服务器探针状态</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="sp-switch"
+                    :data-checked="panelForm.showProbe"
+                    @click="panelForm.showProbe = !panelForm.showProbe"
+                  >
+                    <span class="sp-switch-thumb" />
+                  </button>
+                </div>
+                <div class="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs">
+                  <span class="font-medium text-emerald-400">智能网选（自动检测内网）</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="sp-switch"
+                    :data-checked="panelForm.autoNetworkDetect"
+                    @click="panelForm.autoNetworkDetect = !panelForm.autoNetworkDetect"
+                  >
+                    <span class="sp-switch-thumb" />
+                  </button>
+                </div>
               </div>
-              <div class="flex gap-1.5">
+
+              <div v-if="panelForm.autoNetworkDetect">
+                <label class="mb-1 block text-xs text-text-muted">
+                  内网探测地址（每行一个；留空则自动探测卡片中填写的内网地址）
+                </label>
+                <textarea
+                  v-model="lanProbeText"
+                  rows="2"
+                  class="sp-input font-mono text-xs"
+                  placeholder="http://192.168.1.1&#10;http://nas.local:5000"
+                />
+              </div>
+
+              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs text-text-muted">自定义静态背景图 URL</label>
+                  <input v-model="panelForm.backgroundImage" class="sp-input text-xs" placeholder="https://... 或 /uploads/..." />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-text-muted">动态视频壁纸 URL（MP4 / WebM）</label>
+                  <input v-model="panelForm.backgroundVideo" class="sp-input text-xs" placeholder="https://cdn.example.com/bg.mp4" />
+                </div>
+              </div>
+            </div>
+
+            <button class="sp-btn sp-btn-primary text-xs" @click="saveSiteAndPanel">保存站点与主页配置</button>
+          </div>
+
+          <!-- Tab 2: Unlimited Search Engines + One-Click Presets -->
+          <div v-else-if="activeTab === 'search'" class="max-w-3xl space-y-5">
+            <div class="sp-panel-section space-y-3 p-4">
+              <div class="text-xs font-semibold text-text-main">一键添加常用搜索引擎</div>
+              <div class="flex flex-wrap gap-1.5">
                 <button
-                  v-if="store.searchEngineConfig.currentId !== eng.id"
-                  class="sp-btn sp-btn-ghost !px-2 !py-1 text-[11px]"
-                  @click="setDefaultEngine(eng.id)"
+                  v-for="preset in POPULAR_ENGINES"
+                  :key="preset.name"
+                  type="button"
+                  class="sp-btn sp-btn-ghost !px-2.5 !py-1 text-xs"
+                  @click="addSearchEngine(preset)"
                 >
-                  设为默认
-                </button>
-                <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400" @click="removeSearchEngine(eng.id)">
-                  <Trash2 class="h-3.5 w-3.5" />
+                  <Plus class="h-3 w-3 text-accent" /> {{ preset.name }}
                 </button>
               </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Tab 3: Probe -->
-        <div v-if="activeTab === 'probe'" class="max-w-xl space-y-4">
-          <p class="text-xs text-text-muted">
-            对接你部署的 <strong>CF-Server-Monitor</strong> Worker，复用其原生 <code>/api/servers</code> 与
-            <code>/api/history/all</code> 接口，支持边缘缓存与 5 分钟 Cron 自动预热。
-          </p>
-          <label class="flex items-center gap-2 text-sm">
-            <input v-model="probeForm.enabled" type="checkbox" class="accent-[var(--sp-accent)]" />
-            启用 CF-Server-Monitor 探针集成
-          </label>
-          <div>
-            <label class="mb-1 block text-xs text-text-muted">CF-Server-Monitor 访问地址</label>
-            <input v-model="probeForm.baseUrl" class="sp-input text-sm" placeholder="https://status.example.com" />
-          </div>
-          <div>
-            <label class="mb-1 block text-xs text-text-muted">
-              X-App-Password（推荐只读凭证，可绕过 Turnstile）
-              <span v-if="probeMeta.hasAppPassword" class="text-emerald-400"> · 已配置</span>
-            </label>
-            <input v-model="probeForm.appPassword" type="password" class="sp-input text-sm" placeholder="留空表示保持原有配置" />
-          </div>
-          <div>
-            <label class="mb-1 block text-xs text-text-muted">
-              Bearer JWT Token（可选替代方案）
-              <span v-if="probeMeta.hasBearerToken" class="text-emerald-400"> · 已配置</span>
-            </label>
-            <input v-model="probeForm.bearerToken" type="password" class="sp-input text-sm" placeholder="留空表示保持原有配置" />
-          </div>
-          <button class="sp-btn sp-btn-primary text-xs" @click="saveProbeCfg">保存并测试连接</button>
-        </div>
-
-        <!-- Tab 4: Files & Public Gallery -->
-        <div v-if="activeTab === 'files'" class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs text-text-muted">
-              管理 Cloudflare R2 图床文件（访问路径 <code>/uploads/*</code>，已启用安全沙箱响应头）。
-              <span v-if="!store.bindings.r2" class="text-amber-300">当前未绑定 R2，请先在 CF 控制台绑定 BUCKET 或直接使用 Iconify 图标。</span>
-            </p>
-            <div class="flex items-center gap-3">
-              <label v-if="store.isAdmin()" class="flex items-center gap-1.5 text-xs text-text-muted">
-                <input v-model="uploadAsPublic" type="checkbox" class="accent-[var(--sp-accent)]" /> 上传到公共图库
-              </label>
-              <label class="sp-btn sp-btn-primary cursor-pointer text-xs">
-                <Upload class="h-3.5 w-3.5" />
-                {{ uploading ? '上传中...' : '上传图片' }}
-                <input type="file" accept="image/*" class="hidden" @change="onFileSelected" />
-              </label>
-            </div>
-          </div>
-
-          <div v-if="files.length === 0" class="rounded-xl border border-dashed border-border-main p-8 text-center text-xs text-text-muted">
-            暂无已上传图片。
-          </div>
-          <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div v-for="f in files" :key="f.id" class="space-y-2 rounded-xl border border-border-main bg-black/15 p-2.5">
-              <div class="relative">
-                <img :src="f.src" :alt="f.fileName" class="h-20 w-full rounded-lg bg-black/20 object-contain" />
-                <span
-                  v-if="f.isPublic"
-                  class="absolute left-1 top-1 rounded bg-emerald-500/80 px-1.5 py-0.5 text-[10px] text-slate-950 font-medium"
-                >
-                  公共
-                </span>
-              </div>
-              <div class="truncate text-[11px]">{{ f.fileName }}</div>
-              <div class="flex gap-1">
-                <button class="sp-btn sp-btn-ghost flex-1 !py-1 text-[11px]" @click="copyText(f.src)">
-                  <Copy class="h-3 w-3" /> 复制
-                </button>
-                <button
-                  v-if="store.isAdmin()"
-                  class="sp-btn sp-btn-ghost !px-2 !py-1 text-[10px]"
-                  :title="f.isPublic ? '设为私有' : '设为公共图库'"
-                  @click="toggleFilePublic(f)"
-                >
-                  {{ f.isPublic ? '私有' : '公开' }}
-                </button>
-                <button
-                  v-if="f.isOwner || store.isAdmin()"
-                  class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400"
-                  @click="deleteFile(f.id)"
-                >
-                  <Trash2 class="h-3 w-3" />
+            <div class="sp-panel-section space-y-3 p-4">
+              <div class="text-xs font-semibold text-text-main">自定义添加搜索引擎（无数量限制）</div>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                <input v-model="newEngine.name" class="sp-input text-xs sm:col-span-1" placeholder="引擎名称" />
+                <input
+                  v-model="newEngine.url"
+                  class="sp-input text-xs sm:col-span-3"
+                  placeholder="https://www.google.com/search?q=%s"
+                />
+                <button class="sp-btn sp-btn-primary text-xs" @click="addSearchEngine()">
+                  <Plus class="h-3.5 w-3.5" /> 添加
                 </button>
               </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Tab 5: Backup & Browser Bookmark Import -->
-        <div v-if="activeTab === 'backup'" class="max-w-2xl space-y-4">
-          <div class="space-y-3 rounded-xl border border-border-main bg-black/15 p-4">
-            <div class="text-sm font-medium">导出完整配置备份</div>
-            <p class="text-xs text-text-muted">将所有分组、导航卡片、小部件、主页配置和搜索引擎导出为 JSON。</p>
-            <button class="sp-btn sp-btn-primary text-xs" @click="exportJson">
-              <Download class="h-3.5 w-3.5" /> 导出 JSON 备份
-            </button>
-          </div>
-
-          <div class="space-y-3 rounded-xl border border-border-main bg-black/15 p-4">
-            <div class="text-sm font-medium">导入 JSON 备份（兼容原版 Sun-Panel 与本版格式）</div>
-            <label class="flex items-center gap-2 text-xs text-text-muted">
-              <input v-model="replaceOnImport" type="checkbox" class="accent-[var(--sp-accent)]" />
-              导入前清空并覆盖现有分组与卡片
-            </label>
-            <div class="flex flex-wrap gap-2">
-              <label class="sp-btn sp-btn-ghost w-fit cursor-pointer text-xs">
-                <Upload class="h-3.5 w-3.5" /> 选择 JSON 备份文件
-                <input type="file" accept="application/json,.json" class="hidden" @change="onImportJson" />
-              </label>
-              <label class="sp-btn sp-btn-primary w-fit cursor-pointer text-xs">
-                <Bookmark class="h-3.5 w-3.5" /> 导入浏览器书签 (.html)
-                <input type="file" accept=".html,.htm,text/html" class="hidden" @change="onImportBookmarksHtml" />
-              </label>
-            </div>
-            <p class="text-[11px] text-text-muted">
-              支持 Chrome / Edge / Firefox 导出的标准书签 HTML 文件，浏览器本地解析文件夹层级并自动匹配网站图标。
-            </p>
-          </div>
-        </div>
-
-        <!-- Tab 6: V2 Snippets + Global Custom CSS/JS -->
-        <div v-if="activeTab === 'custom'" class="space-y-5">
-          <div class="space-y-3 rounded-2xl border border-border-main bg-black/15 p-4">
-            <div class="flex items-center gap-2 text-sm font-semibold">
-              <Code2 class="h-4 w-4 text-accent" /> 代码片段管理器（V2 PRO 特性）
-            </div>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <input v-model="snippetForm.name" class="sp-input text-xs sm:col-span-2" placeholder="片段名称，如：卡片悬浮光晕" />
-              <select v-model="snippetForm.type" class="sp-input text-xs">
-                <option value="css" class="bg-slate-900">CSS 样式片段</option>
-                <option value="js" class="bg-slate-900">JS 脚本片段</option>
-              </select>
-              <button class="sp-btn sp-btn-primary text-xs" @click="saveSnippet">
-                <Plus class="h-3.5 w-3.5" /> {{ snippetForm.id ? '更新片段' : '添加片段' }}
-              </button>
-            </div>
-            <textarea
-              v-model="snippetForm.content"
-              rows="4"
-              class="sp-input font-mono text-xs"
-              placeholder="在此编写 CSS 或 JS 代码，保存后自动聚合到 /custom/index.css 或 /custom/index.js"
-            />
-            <div v-if="snippets.length > 0" class="space-y-1.5 pt-2">
+            <div class="space-y-2">
               <div
-                v-for="s in snippets"
-                :key="s.id"
-                class="flex items-center justify-between rounded-xl border border-border-main bg-black/20 px-3 py-2 text-xs"
+                v-for="eng in store.searchEngineConfig.engines"
+                :key="eng.id"
+                class="sp-panel-section flex items-center justify-between gap-3 px-4 py-3 text-xs"
               >
-                <div class="flex items-center gap-2">
-                  <span class="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[10px] uppercase text-accent">
-                    {{ s.type }}
-                  </span>
-                  <span class="font-medium">{{ s.name }}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 font-semibold text-text-main">
+                    <span>{{ eng.name }}</span>
+                    <span
+                      v-if="store.searchEngineConfig.currentId === eng.id"
+                      class="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] text-accent"
+                    >
+                      默认引擎
+                    </span>
+                  </div>
+                  <div class="mt-0.5 truncate font-mono text-[11px] text-text-muted">{{ eng.url }}</div>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex gap-1.5">
                   <button
-                    class="sp-btn sp-btn-ghost !px-2 !py-1 text-[11px]"
-                    @click="snippetForm = { id: s.id, name: s.name, type: s.type, content: s.content, enabled: s.enabled }"
+                    v-if="store.searchEngineConfig.currentId !== eng.id"
+                    class="sp-btn sp-btn-ghost !px-2.5 !py-1 text-[11px]"
+                    @click="setDefaultEngine(eng.id)"
                   >
-                    编辑
+                    设为默认
                   </button>
-                  <button
-                    class="sp-btn !px-2 !py-1 text-[11px]"
-                    :class="s.enabled ? 'sp-btn-primary' : 'sp-btn-ghost'"
-                    @click="toggleSnippet(s)"
-                  >
-                    {{ s.enabled ? '已启用' : '已停用' }}
-                  </button>
-                  <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400" @click="deleteSnippet(s.id)">
+                  <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400" @click="removeSearchEngine(eng.id)">
                     <Trash2 class="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -829,129 +923,356 @@ async function logoutAllDevices() {
             </div>
           </div>
 
-          <div class="space-y-3 rounded-2xl border border-border-main bg-black/15 p-4">
-            <div class="text-sm font-semibold">全局原始 CSS / JS（持久化于 D1 与边缘缓存）</div>
-            <div>
-              <label class="mb-1 block text-xs text-text-muted">全局 CSS（/custom/index.css）</label>
-              <textarea v-model="customCss" rows="4" class="sp-input font-mono text-xs" placeholder="/* Custom CSS */" />
-            </div>
-            <div>
-              <label class="mb-1 block text-xs text-text-muted">全局 JavaScript（/custom/index.js）</label>
-              <textarea v-model="customJs" rows="4" class="sp-input font-mono text-xs" placeholder="// Custom JS" />
-            </div>
-            <button class="sp-btn sp-btn-primary text-xs" @click="saveCustomCode">保存全局自定义代码</button>
-          </div>
-        </div>
-
-        <!-- Tab 7: Multi-Account Management -->
-        <div v-if="activeTab === 'users'" class="space-y-5">
-          <div class="space-y-3 rounded-xl border border-border-main bg-black/15 p-4">
-            <div class="flex items-center gap-2 text-sm font-medium">
-              <Users class="h-4 w-4 text-accent" /> 访客公开访问账号
-            </div>
-            <select
-              :value="publicUserId ?? ''"
-              class="sp-input max-w-sm text-xs"
-              @change="savePublicUser(($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)"
-            >
-              <option value="" class="bg-slate-900">关闭访客模式（必须登录）</option>
-              <option v-for="u in users" :key="u.id" :value="u.id" class="bg-slate-900">
-                {{ u.name || u.username }} ({{ u.username }})
-              </option>
-            </select>
-          </div>
-
-          <div class="space-y-3 rounded-xl border border-border-main bg-black/15 p-4">
-            <div class="text-sm font-medium">创建新账号（无人数限制）</div>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
-              <input v-model="newUser.username" class="sp-input text-xs" placeholder="用户名 / 邮箱" />
-              <input v-model="newUser.name" class="sp-input text-xs" placeholder="显示昵称" />
-              <input v-model="newUser.password" type="password" class="sp-input text-xs" placeholder="初始密码（至少6位）" />
-              <select v-model="newUser.role" class="sp-input text-xs">
-                <option :value="2" class="bg-slate-900">普通用户</option>
-                <option :value="1" class="bg-slate-900">管理员</option>
-              </select>
-              <button class="sp-btn sp-btn-primary text-xs" @click="createUser">
-                <Plus class="h-3.5 w-3.5" /> 创建
-              </button>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <div
-              v-for="u in users"
-              :key="u.id"
-              class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-main bg-black/10 px-4 py-2.5 text-xs"
-            >
-              <div>
-                <div class="font-semibold">
-                  {{ u.name || u.username }}
-                  <span class="font-normal text-text-muted">({{ u.username }})</span>
+          <!-- Tab 3: Probe -->
+          <div v-else-if="activeTab === 'probe'" class="max-w-xl space-y-4">
+            <div class="sp-panel-section space-y-4 p-5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-sm font-semibold text-text-main">CF-Server-Monitor 探针集成</div>
+                  <div class="mt-0.5 text-xs text-text-muted">复用原生 /api/servers 与历史曲线接口，自动边缘缓存</div>
                 </div>
-                <div class="mt-0.5 flex items-center gap-2 text-[11px] text-text-muted">
-                  <span>{{ u.role === 1 ? '管理员' : '普通用户' }}</span>
-                  <span>·</span>
-                  <span :class="(u.status ?? 1) === 1 ? 'text-emerald-400' : 'text-rose-400'">
-                    {{ (u.status ?? 1) === 1 ? '正常' : '已禁用' }}
+                <button
+                  type="button"
+                  role="switch"
+                  class="sp-switch"
+                  :data-checked="probeForm.enabled"
+                  @click="probeForm.enabled = !probeForm.enabled"
+                >
+                  <span class="sp-switch-thumb" />
+                </button>
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs text-text-muted">CF-Server-Monitor 访问地址</label>
+                <input v-model="probeForm.baseUrl" class="sp-input text-xs" placeholder="https://status.example.com" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs text-text-muted">
+                  X-App-Password（推荐只读凭证）
+                  <span v-if="probeMeta.hasAppPassword" class="text-emerald-400"> · 已配置</span>
+                </label>
+                <input v-model="probeForm.appPassword" type="password" class="sp-input text-xs" placeholder="留空表示保持原有配置" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs text-text-muted">
+                  Bearer JWT Token（可选替代方案）
+                  <span v-if="probeMeta.hasBearerToken" class="text-emerald-400"> · 已配置</span>
+                </label>
+                <input v-model="probeForm.bearerToken" type="password" class="sp-input text-xs" placeholder="留空表示保持原有配置" />
+              </div>
+              <button class="sp-btn sp-btn-primary text-xs" @click="saveProbeCfg">保存并测试连接</button>
+            </div>
+          </div>
+
+          <!-- Tab 4: R2 Gallery -->
+          <div v-else-if="activeTab === 'files'" class="space-y-4">
+            <div class="sp-panel-section flex flex-wrap items-center justify-between gap-3 p-4">
+              <div class="flex items-center gap-2.5 text-xs">
+                <HardDrive class="h-4 w-4 text-accent" />
+                <div>
+                  <div class="font-medium text-text-main">Cloudflare R2 图床与公共图库</div>
+                  <div class="text-[11px] text-text-muted">
+                    {{
+                      store.bindings.r2
+                        ? '已绑定 BUCKET，支持安全沙箱输出（/uploads/*）'
+                        : '当前未绑定 R2，仍可使用内置自托管品牌图标、Iconify 在线图标与外链图片'
+                    }}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <div v-if="store.isAdmin()" class="flex items-center gap-2 text-xs text-text-muted">
+                  <span>上传为公共图库</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="sp-switch"
+                    :data-checked="uploadAsPublic"
+                    @click="uploadAsPublic = !uploadAsPublic"
+                  >
+                    <span class="sp-switch-thumb" />
+                  </button>
+                </div>
+                <label class="sp-btn sp-btn-primary cursor-pointer text-xs">
+                  <Upload class="h-3.5 w-3.5" />
+                  {{ uploading ? '上传中...' : '上传图片' }}
+                  <input type="file" accept="image/*" class="hidden" @change="onFileSelected" />
+                </label>
+              </div>
+            </div>
+
+            <div
+              v-if="files.length === 0"
+              class="rounded-2xl border border-dashed border-border-strong p-10 text-center text-xs text-text-muted"
+            >
+              暂无已上传图片。
+            </div>
+            <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div v-for="f in files" :key="f.id" class="sp-panel-section space-y-2 p-2.5">
+                <div class="relative">
+                  <img :src="f.src" :alt="f.fileName" class="h-24 w-full rounded-xl bg-black/20 object-contain p-1" />
+                  <span
+                    v-if="f.isPublic"
+                    class="absolute left-1.5 top-1.5 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950"
+                  >
+                    公共
                   </span>
                 </div>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-[11px]" @click="toggleUserRole(u)">
-                  {{ u.role === 1 ? '降为普通用户' : '设为管理员' }}
-                </button>
-                <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-[11px]" @click="toggleUserStatus(u)">
-                  {{ (u.status ?? 1) === 1 ? '禁用' : '启用' }}
-                </button>
-                <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400" @click="deleteUser(u.id)">
-                  <Trash2 class="h-3.5 w-3.5" />
-                </button>
+                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <span class="truncate text-text-main">{{ f.fileName }}</span>
+                  <span class="shrink-0 font-mono text-[10px] text-text-muted">{{ fmtBytes(f.size) }}</span>
+                </div>
+                <div class="flex gap-1">
+                  <button class="sp-btn sp-btn-ghost flex-1 !py-1 text-[11px]" @click="copyText(f.src)">
+                    <Copy class="h-3 w-3" /> 复制
+                  </button>
+                  <button
+                    v-if="store.isAdmin()"
+                    class="sp-btn sp-btn-ghost !px-2 !py-1 text-[10px]"
+                    @click="toggleFilePublic(f)"
+                  >
+                    {{ f.isPublic ? '私有' : '公开' }}
+                  </button>
+                  <button
+                    v-if="f.isOwner || store.isAdmin()"
+                    class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400"
+                    @click="deleteFile(f)"
+                  >
+                    <Trash2 class="h-3 w-3" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Tab 8: Security, OpenAPI & Remote MCP Server -->
-        <div v-if="activeTab === 'security'" class="max-w-2xl space-y-5">
-          <div class="space-y-3 rounded-xl border border-border-main bg-black/15 p-4">
-            <div class="flex items-center gap-2 text-sm font-medium">
-              <KeyRound class="h-4 w-4 text-accent" /> OpenAPI / MCP 访问令牌
-            </div>
-            <div class="flex gap-2">
-              <input :value="openApiToken || '尚未生成'" readonly class="sp-input font-mono text-xs" />
-              <button v-if="openApiToken" class="sp-btn sp-btn-ghost text-xs" @click="copyText(openApiToken)">
-                <Copy class="h-3.5 w-3.5" />
+          <!-- Tab 5: Backup & Browser Bookmark Import -->
+          <div v-else-if="activeTab === 'backup'" class="max-w-2xl space-y-4">
+            <div class="sp-panel-section space-y-3 p-5">
+              <div class="text-sm font-semibold text-text-main">导出完整 JSON 备份</div>
+              <p class="text-xs text-text-muted">打包导出所有分组、卡片、小部件、主页设置与搜索引擎清单。</p>
+              <button class="sp-btn sp-btn-primary text-xs" @click="exportJson">
+                <Download class="h-3.5 w-3.5" /> 导出 JSON 备份
               </button>
-              <button class="sp-btn sp-btn-primary shrink-0 text-xs" @click="refreshOpenApi">生成 / 重置</button>
             </div>
-          </div>
 
-          <div class="space-y-3 rounded-xl border border-border-main bg-black/15 p-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2 text-sm font-medium">
-                <Bot class="h-4 w-4 text-accent" /> AI Remote MCP Server 接入（PRO 亮点）
+            <div class="sp-panel-section space-y-4 p-5">
+              <div class="text-sm font-semibold text-text-main">导入配置或浏览器书签</div>
+              <div class="flex items-center justify-between rounded-xl border border-border-main bg-black/10 px-3.5 py-2.5 text-xs">
+                <span class="text-text-muted">导入前清空并覆盖现有分组与卡片</span>
+                <button
+                  type="button"
+                  role="switch"
+                  class="sp-switch"
+                  :data-checked="replaceOnImport"
+                  @click="replaceOnImport = !replaceOnImport"
+                >
+                  <span class="sp-switch-thumb" />
+                </button>
               </div>
-              <button class="sp-btn sp-btn-ghost !px-2.5 !py-1 text-xs" @click="copyText(mcpConfigJson)">
-                <Copy class="h-3.5 w-3.5" /> 复制配置
-              </button>
+              <div class="flex flex-wrap gap-2.5">
+                <label class="sp-btn sp-btn-ghost cursor-pointer text-xs">
+                  <Upload class="h-3.5 w-3.5" /> 导入 JSON 备份（兼容原版 Sun-Panel）
+                  <input type="file" accept="application/json,.json" class="hidden" @change="onImportJson" />
+                </label>
+                <label class="sp-btn sp-btn-primary cursor-pointer text-xs">
+                  <Bookmark class="h-3.5 w-3.5" /> 导入浏览器书签 (.html)
+                  <input type="file" accept=".html,.htm,text/html" class="hidden" @change="onImportBookmarksHtml" />
+                </label>
+              </div>
+              <p class="text-[11px] text-text-muted">
+                支持 Chrome / Edge / Firefox 导出的标准 HTML 书签文件，浏览器本地解析文件夹层级并自动匹配网站图标。
+              </p>
             </div>
-            <p class="text-xs text-text-muted">
-              支持直接在 Claude / Cursor / Antigravity 中通过 Streamable HTTP MCP 协议管理分组、增删导航卡片及查询探针状态。
-            </p>
-            <pre class="overflow-x-auto rounded-lg border border-border-main bg-black/30 p-3 font-mono text-[11px] text-text-main">{{ mcpConfigJson }}</pre>
           </div>
 
-          <div class="space-y-3 rounded-xl border border-border-main bg-black/15 p-4">
-            <div class="flex items-center gap-2 text-sm font-medium">
-              <ShieldCheck class="h-4 w-4 text-emerald-400" /> 修改登录密码
+          <!-- Tab 6: V2 Snippets + Global Custom Code -->
+          <div v-else-if="activeTab === 'custom'" class="space-y-5">
+            <div class="sp-panel-section space-y-3 p-5">
+              <div class="text-sm font-semibold text-text-main">代码片段管理器（支持多条独立开关）</div>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <input v-model="snippetForm.name" class="sp-input text-xs sm:col-span-2" placeholder="片段名称，如：隐藏滚动条" />
+                <select v-model="snippetForm.type" class="sp-input text-xs">
+                  <option value="css" class="bg-slate-900 text-slate-100">CSS 样式片段</option>
+                  <option value="js" class="bg-slate-900 text-slate-100">JS 脚本片段</option>
+                </select>
+                <button class="sp-btn sp-btn-primary text-xs" @click="saveSnippet">
+                  <Plus class="h-3.5 w-3.5" /> {{ snippetForm.id ? '更新片段' : '保存片段' }}
+                </button>
+              </div>
+              <textarea
+                v-model="snippetForm.content"
+                rows="4"
+                class="sp-input font-mono text-xs"
+                placeholder="在此编写 CSS 或 JavaScript 代码..."
+              />
+
+              <div v-if="snippets.length > 0" class="space-y-2 pt-2">
+                <div
+                  v-for="s in snippets"
+                  :key="s.id"
+                  class="flex items-center justify-between rounded-xl border border-border-main bg-black/15 px-3.5 py-2.5 text-xs"
+                >
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-accent">
+                      {{ s.type }}
+                    </span>
+                    <span class="font-medium text-text-main">{{ s.name }}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button
+                      class="sp-btn sp-btn-ghost !px-2.5 !py-1 text-[11px]"
+                      @click="snippetForm = { id: s.id, name: s.name, type: s.type, content: s.content, enabled: s.enabled }"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      class="sp-switch"
+                      :data-checked="s.enabled"
+                      @click="toggleSnippet(s)"
+                    >
+                      <span class="sp-switch-thumb" />
+                    </button>
+                    <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400" @click="deleteSnippet(s)">
+                      <Trash2 class="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <input v-model="pwdForm.oldPassword" type="password" class="sp-input text-xs" placeholder="当前密码" />
-            <input v-model="pwdForm.newPassword" type="password" class="sp-input text-xs" placeholder="新密码（至少 6 位）" />
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button class="sp-btn sp-btn-primary text-xs" @click="updatePassword">保存新密码</button>
-              <button class="sp-btn sp-btn-ghost text-xs text-rose-300" @click="logoutAllDevices">
-                <LogOut class="h-3.5 w-3.5" /> 强制退出所有设备
-              </button>
+
+            <div class="sp-panel-section space-y-3 p-5">
+              <div class="text-sm font-semibold text-text-main">全局原始 CSS / JS</div>
+              <div>
+                <label class="mb-1 block text-xs text-text-muted">全局 CSS（/custom/index.css）</label>
+                <textarea v-model="customCss" rows="4" class="sp-input font-mono text-xs" placeholder="/* Custom CSS */" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs text-text-muted">全局 JavaScript（/custom/index.js）</label>
+                <textarea v-model="customJs" rows="4" class="sp-input font-mono text-xs" placeholder="// Custom JS" />
+              </div>
+              <button class="sp-btn sp-btn-primary text-xs" @click="saveCustomCode">保存全局自定义代码</button>
+            </div>
+          </div>
+
+          <!-- Tab 7: Multi-Account Management -->
+          <div v-else-if="activeTab === 'users'" class="space-y-5">
+            <div class="sp-panel-section flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div class="text-sm font-semibold text-text-main">访客公开访问账号</div>
+                <div class="text-xs text-text-muted">未登录用户访问首页时展示指定账号的非私有分组</div>
+              </div>
+              <select
+                :value="publicUserId ?? ''"
+                class="sp-input text-xs sm:w-64"
+                @change="savePublicUser(($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)"
+              >
+                <option value="" class="bg-slate-900 text-slate-100">关闭访客模式（必须登录）</option>
+                <option v-for="u in users" :key="u.id" :value="u.id" class="bg-slate-900 text-slate-100">
+                  {{ u.name || u.username }} ({{ u.username }})
+                </option>
+              </select>
+            </div>
+
+            <div class="sp-panel-section space-y-3 p-4">
+              <div class="text-xs font-semibold text-text-main">创建新账号</div>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                <input v-model="newUser.username" class="sp-input text-xs" placeholder="用户名 / 邮箱" />
+                <input v-model="newUser.name" class="sp-input text-xs" placeholder="显示昵称" />
+                <input v-model="newUser.password" type="password" class="sp-input text-xs" placeholder="初始密码（≥6位）" />
+                <select v-model="newUser.role" class="sp-input text-xs">
+                  <option :value="2" class="bg-slate-900 text-slate-100">普通用户</option>
+                  <option :value="1" class="bg-slate-900 text-slate-100">管理员</option>
+                </select>
+                <button class="sp-btn sp-btn-primary text-xs" @click="createUser">
+                  <Plus class="h-3.5 w-3.5" /> 创建账号
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div
+                v-for="u in users"
+                :key="u.id"
+                class="sp-panel-section flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+              >
+                <div class="flex items-center gap-3">
+                  <div class="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
+                    {{ (u.name || u.username).slice(0, 1).toUpperCase() }}
+                  </div>
+                  <div>
+                    <div class="font-semibold text-text-main">
+                      {{ u.name || u.username }}
+                      <span class="font-normal text-text-muted">({{ u.username }})</span>
+                    </div>
+                    <div class="mt-0.5 flex items-center gap-2 text-[11px]">
+                      <span class="rounded bg-black/20 px-1.5 py-0.5 text-text-muted">
+                        {{ u.role === 1 ? '管理员' : '普通用户' }}
+                      </span>
+                      <span :class="(u.status ?? 1) === 1 ? 'text-emerald-400' : 'text-rose-400'">
+                        ● {{ (u.status ?? 1) === 1 ? '正常' : '已禁用' }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button class="sp-btn sp-btn-ghost !px-2.5 !py-1 text-[11px]" @click="toggleUserRole(u)">
+                    {{ u.role === 1 ? '降为普通用户' : '设为管理员' }}
+                  </button>
+                  <button class="sp-btn sp-btn-ghost !px-2.5 !py-1 text-[11px]" @click="toggleUserStatus(u)">
+                    {{ (u.status ?? 1) === 1 ? '禁用' : '启用' }}
+                  </button>
+                  <button class="sp-btn sp-btn-ghost !px-2 !py-1 text-rose-400" @click="deleteUser(u)">
+                    <Trash2 class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 8: Security, OpenAPI & Remote MCP -->
+          <div v-else-if="activeTab === 'security'" class="max-w-2xl space-y-5">
+            <div class="sp-panel-section space-y-3 p-5">
+              <div class="flex items-center gap-2 text-sm font-semibold text-text-main">
+                <KeyRound class="h-4 w-4 text-accent" /> OpenAPI / MCP 访问令牌
+              </div>
+              <div class="flex gap-2">
+                <input :value="openApiToken || '尚未生成'" readonly class="sp-input font-mono text-xs" />
+                <button v-if="openApiToken" class="sp-btn sp-btn-ghost text-xs" @click="copyText(openApiToken)">
+                  <Copy class="h-3.5 w-3.5" />
+                </button>
+                <button class="sp-btn sp-btn-primary shrink-0 text-xs" @click="refreshOpenApi">生成 / 重置</button>
+              </div>
+            </div>
+
+            <div class="sp-panel-section space-y-3 p-5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2 text-sm font-semibold text-text-main">
+                  <Bot class="h-4 w-4 text-accent" /> AI Remote MCP Server 接入配置
+                </div>
+                <button class="sp-btn sp-btn-ghost !px-2.5 !py-1 text-xs" @click="copyText(mcpConfigJson)">
+                  <Copy class="h-3.5 w-3.5" /> 复制配置
+                </button>
+              </div>
+              <p class="text-xs text-text-muted">
+                在支持 Streamable HTTP MCP 的 AI 客户端中粘贴下方配置，即可用自然语言管理分组、增删卡片和查探针状态。
+              </p>
+              <pre class="overflow-x-auto rounded-xl border border-border-main bg-black/30 p-3.5 font-mono text-[11px] text-text-main">{{ mcpConfigJson }}</pre>
+            </div>
+
+            <div class="sp-panel-section space-y-3 p-5">
+              <div class="flex items-center gap-2 text-sm font-semibold text-text-main">
+                <ShieldCheck class="h-4 w-4 text-emerald-400" /> 修改登录密码与会话管理
+              </div>
+              <input v-model="pwdForm.oldPassword" type="password" class="sp-input text-xs" placeholder="当前密码" />
+              <input v-model="pwdForm.newPassword" type="password" class="sp-input text-xs" placeholder="新密码（至少 6 位）" />
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button class="sp-btn sp-btn-primary text-xs" @click="updatePassword">保存新密码</button>
+                <button class="sp-btn sp-btn-ghost text-xs text-rose-400" @click="logoutAllDevices">
+                  <LogOut class="h-3.5 w-3.5" /> 强制退出所有设备
+                </button>
+              </div>
             </div>
           </div>
         </div>

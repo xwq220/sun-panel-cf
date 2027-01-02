@@ -21,7 +21,7 @@
 
 - **真正零命令行网页部署**：在 Cloudflare Dashboard 导入 GitHub 仓库或点击「一键部署」即可上线；首次访问自动在 D1 中建表并初始化默认数据，无需本地安装 Wrangler 或手动执行 SQL 迁移。
 - **可选 R2 / KV 弹性降级**：默认只需绑定 D1 数据库即可完整运行（无需绑卡开通 R2）；如后续在 Cloudflare 控制台绑定 R2（图床上传）或 KV（边缘缓存），Worker 会自动识别并启用。
-- **完整主题商店生态**：内置 8 套精选深/浅色主题、樱花飘落动态背景与毛玻璃调节；兼容 `CFSM-Theme-Store` 清单格式，支持按 Star 排序、版本/Commit 选择、自定义商店源以及第三方 GitHub 前端主题反代与安全预览。
+- **精雕内置主题与外观工坊**：内置 8 套深/浅色艺术主题（Solis Dawn 晨曦曜金、Aurora Glass、Nordic Frost、Warm Paper、Obsidian Carbon、Sakura Mist、Emerald Zen、Cyber Nebula），带微缩面板实时预览、3 种卡片形态（详卡/极简图标/紧凑）、网格列数、毛玻璃与圆角调节、流动极光/樱花/星尘氛围特效及 6 套离线艺术壁纸。
 - **CF-Server-Monitor 探针集成**：原生对接 `huilang-me/CF-Server-Monitor` 接口，在导航主页直接查看多台服务器实时 CPU、内存、网络与三网延迟状态。
 
 ## 系统架构
@@ -133,26 +133,13 @@ npm run deploy
    - 添加 **KV namespace**，变量名（Variable name）填 `KV`，选择你的 KV 命名空间。
 2. 由于 `wrangler.jsonc` 已开启 `"keep_vars": true`，控制台配置的变量不会在下次重新部署时丢失。
 
-## 主题商店与自定义外观
+## 外观与主题工坊
 
-参考 `CF-Server-Monitor` 的主题生态设计，点击顶栏 **主题图标** 即可打开主题商店：
+点击顶栏 **外观** 按钮即可打开外观与主题工坊：
 
-### 1. 内置 8 套精选主题与氛围特效
-- 内置 **Aurora Glass 极光玻璃**、**Cloud Daylight 晴空极简**、**CF Obsidian 黑曜橙**、**Sakura Breeze 樱花微风**、**Ocean Deep 深海蔚蓝**、**Emerald Forest 翡翠极光**、**Nebula Violet 星云紫韵**、**Graphite Pro 石墨专业** 共 8 套离线主题，支持实时预览、个人独立切换或管理员全局生效。
-- 内置 **樱花飘落动态背景**、**紧凑卡片风格** 与 **毛玻璃模糊度（0–32px）** 快捷调节。
-
-### 2. 社区主题商店与自定义清单源
-- 兼容 `CFSM-Theme-Store` 清单规范（`{ "schema": 1, "themes": [...] }`），支持搜索、按 Star 排序、GitHub Commit 历史版本拉取与更新日志查看。
-- 管理员可在主题商店底部折叠区 **自定义远程商店清单源（`themes.json`）**，接入自己维护的 Solis-Panel 主题仓库。
-
-### 3. 第三方 GitHub 前端主题反代与防锁死机制
-- 管理员可在主题商店中输入任意 GitHub 主题目录地址（格式：`https://github.com/作者/仓库/tree/分支或CommitID`，根目录需含 `index.html` 与 `assets/`），通过 Cloudflare Worker 边缘缓存反代加载。
-- 支持 **管理员安全预览**：点击「预览」会签发短期 HttpOnly 预览会话 Cookie 并在新标签页打开 `/?theme_url=...`，不影响其他访客。
-- **一键防锁死回退**：若第三方主题出现异常，随时在浏览器访问：
-  ```text
-  https://你的域名/?builtin=1
-  ```
-  即可强制绕过外部主题，直接进入内置原皮并在主题商店点击 **恢复默认主题**。
+- **8 套内置精雕主题**：覆盖 **Solis Dawn 晨曦曜金**、**Aurora Glass 极光玻璃**、**Nordic Frost 北欧霜白**、**Warm Paper 暖纸书房**、**Obsidian Carbon 黑曜极客**、**Sakura Mist 樱雾物语**、**Emerald Zen 翡翠秘境** 与 **Cyber Nebula 赛博星云**，每张卡片内置微缩面板预览图，支持点击实时预览与管理员全站同步。
+- **灵活布局与卡片形态**：支持切换 **标准详卡 / 极简图标 / 紧凑高密** 3 种卡片风格、桌面端网格列数（智能/4/5/6 列）、毛玻璃模糊度（0–32px）与卡片圆角（8–24px）。
+- **氛围特效与壁纸**：内置 **流动极光 / 樱花飘落 / 星尘微光** 动态背景、6 套零外链渐变壁纸预设，并支持自定义图片与 MP4/WebM 动态视频壁纸及遮罩暗度调节。
 
 ## CF-Server-Monitor 探针集成
 

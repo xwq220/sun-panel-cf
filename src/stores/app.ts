@@ -11,7 +11,6 @@ import type {
   SiteSetting,
   ThemeManifestItem,
   ThemeOptions,
-  ThemeVersionItem,
   UrlHealthResult,
   UserInfo,
 } from '@/types'
@@ -34,7 +33,7 @@ const DEFAULT_PANEL: PanelConfig = {
   showClock: true,
   showSearch: true,
   showProbe: true,
-  backgroundBlur: 14,
+  backgroundBlur: 16,
   backgroundOpacity: 0.85,
   backgroundImage: '',
   backgroundVideo: '',
@@ -42,12 +41,21 @@ const DEFAULT_PANEL: PanelConfig = {
 
 const DEFAULT_SITE_SETTING: SiteSetting = {
   title: 'Solis-Panel',
-  faviconUrl: '/favicon.ico',
+  faviconUrl: '/favicon.svg',
   icp: '',
   footerText: '',
   loginBgUrl: '',
   isEnableLoginCaptcha: false,
   turnstileSiteKey: '',
+}
+
+const DEFAULT_THEME_OPTIONS: ThemeOptions = {
+  cardStyle: 'detailed',
+  gridCols: 'auto',
+  glassBlur: 16,
+  ambientEffect: 'aurora',
+  wallpaperPreset: '',
+  wallpaperDim: 35,
 }
 
 interface BootstrapResponse {
@@ -60,7 +68,6 @@ interface BootstrapResponse {
     themeId: string
     theme: ThemeManifestItem
     options?: ThemeOptions
-    externalThemeUrl?: string
   }
   bindings: { d1: boolean; r2: boolean; kv: boolean }
   version: string
@@ -83,7 +90,7 @@ export const useAppStore = defineStore('app', () => {
   const siteSetting = ref<SiteSetting>({ ...DEFAULT_SITE_SETTING })
   const siteTitle = ref('Solis-Panel')
   const bindings = ref({ d1: true, r2: false, kv: false })
-  const appVersion = ref('1.2.0')
+  const appVersion = ref('1.3.0')
 
   const groups = ref<ItemGroup[]>([])
   const itemsByGroup = ref<Record<number, ItemCard[]>>({})
@@ -91,12 +98,8 @@ export const useAppStore = defineStore('app', () => {
   const searchEngineConfig = ref<SearchEngineConfig>({ ...DEFAULT_ENGINES })
 
   const activeTheme = ref<ThemeManifestItem | null>(null)
-  const themeOptions = ref<ThemeOptions>({ sakuraEffect: false, compactCards: false, glassBlur: 14 })
-  const activeExternalThemeUrl = ref('')
+  const themeOptions = ref<ThemeOptions>({ ...DEFAULT_THEME_OPTIONS })
   const builtinThemes = ref<ThemeManifestItem[]>([])
-  const remoteThemes = ref<ThemeManifestItem[]>([])
-  const themeStoreSourceUrl = ref('')
-  const customThemeStoreUrl = ref('')
 
   const probe = ref<ProbeSnapshot | null>(null)
   const probeLoading = ref(false)
@@ -114,7 +117,7 @@ export const useAppStore = defineStore('app', () => {
     user.value = data.auth.user
     visitMode.value = data.auth.visitMode
     bindings.value = data.bindings || { d1: true, r2: false, kv: false }
-    appVersion.value = data.version || '1.2.0'
+    appVersion.value = data.version || '1.3.0'
 
     panelConfig.value = { ...DEFAULT_PANEL, ...(data.userConfig?.panel || {}) }
     if (data.userConfig?.searchEngine?.engines?.length) {
@@ -130,29 +133,18 @@ export const useAppStore = defineStore('app', () => {
       activeTheme.value = data.activeTheme.theme
       applyThemeTokens(data.activeTheme.theme)
     }
-    if (data.activeTheme?.options) {
-      themeOptions.value = {
-        sakuraEffect: Boolean(data.activeTheme.options.sakuraEffect),
-        compactCards: Boolean(data.activeTheme.options.compactCards),
-        glassBlur:
-          typeof data.activeTheme.options.glassBlur === 'number'
-            ? data.activeTheme.options.glassBlur
-            : 14,
-      }
-      applyThemeOptions(themeOptions.value)
+    themeOptions.value = {
+      ...DEFAULT_THEME_OPTIONS,
+      ...(data.activeTheme?.options || {}),
     }
-    activeExternalThemeUrl.value = data.activeTheme?.externalThemeUrl || ''
+    applyThemeOptions(themeOptions.value)
   }
 
-  /**
-   * Single-request aggregated bootstrap (replaces 6+N waterfall).
-   */
   async function bootstrap() {
     loading.value = true
     try {
       const res = await api.get<BootstrapResponse>('/api/panel/bootstrap')
       applyBootstrapPayload(res.data)
-      // Load probe snapshot asynchronously in background without blocking initial paint
       if (panelConfig.value.showProbe !== false) {
         loadProbeSnapshot(false).catch(() => null)
       }
@@ -209,37 +201,22 @@ export const useAppStore = defineStore('app', () => {
         themeId: string
         theme: ThemeManifestItem
         options?: ThemeOptions
-        externalThemeUrl?: string
       }>('/api/themes/active')
       .catch(() => null)
     if (res?.data?.theme) {
       activeTheme.value = res.data.theme
       applyThemeTokens(res.data.theme)
     }
-    if (res?.data?.options) {
-      themeOptions.value = {
-        sakuraEffect: Boolean(res.data.options.sakuraEffect),
-        compactCards: Boolean(res.data.options.compactCards),
-        glassBlur: typeof res.data.options.glassBlur === 'number' ? res.data.options.glassBlur : 14,
-      }
-      applyThemeOptions(themeOptions.value)
+    themeOptions.value = {
+      ...DEFAULT_THEME_OPTIONS,
+      ...(res?.data?.options || {}),
     }
-    activeExternalThemeUrl.value = res?.data?.externalThemeUrl || ''
+    applyThemeOptions(themeOptions.value)
   }
 
-  async function loadThemeStore(refresh = false) {
-    const res = await api.get<{
-      sourceUrl: string
-      customSourceUrl?: string
-      activeExternalThemeUrl?: string
-      builtinThemes: ThemeManifestItem[]
-      remoteThemes: ThemeManifestItem[]
-    }>(`/api/themes/store${refresh ? '?refresh=1' : ''}`)
+  async function loadThemeStore() {
+    const res = await api.get<{ builtinThemes: ThemeManifestItem[] }>('/api/themes/store')
     builtinThemes.value = res.data.builtinThemes || []
-    remoteThemes.value = res.data.remoteThemes || []
-    themeStoreSourceUrl.value = res.data.sourceUrl || ''
-    customThemeStoreUrl.value = res.data.customSourceUrl || ''
-    activeExternalThemeUrl.value = res.data.activeExternalThemeUrl || ''
   }
 
   async function applyTheme(theme: ThemeManifestItem, applyGlobal = false) {
@@ -249,13 +226,9 @@ export const useAppStore = defineStore('app', () => {
     if (isAuthenticated()) {
       await api.post('/api/themes/apply', {
         themeId: theme.id,
-        themeSource: theme.source,
-        manifestUrl: theme.manifestUrl || '',
         options: themeOptions.value,
-        themeSnapshot: theme.source === 'remote' ? theme : undefined,
         applyGlobal,
       })
-      if (applyGlobal) activeExternalThemeUrl.value = ''
     }
   }
 
@@ -265,57 +238,22 @@ export const useAppStore = defineStore('app', () => {
     if (isAuthenticated() && activeTheme.value) {
       await api.post('/api/themes/apply', {
         themeId: activeTheme.value.id,
-        themeSource: activeTheme.value.source,
-        manifestUrl: activeTheme.value.manifestUrl || '',
         options: themeOptions.value,
-        themeSnapshot: activeTheme.value.source === 'remote' ? activeTheme.value : undefined,
         applyGlobal,
       })
     }
   }
 
-  async function applyExternalTheme(themeUrl: string, themeId = 'external-github') {
-    const res = await api.post<{ externalThemeUrl: string }>('/api/themes/apply', {
-      themeId,
-      themeSource: 'external',
-      manifestUrl: themeUrl,
-      options: themeOptions.value,
-      applyGlobal: true,
-    })
-    activeExternalThemeUrl.value = res.data.externalThemeUrl || themeUrl
-  }
-
   async function resetThemeToDefault(applyGlobal = false) {
-    await api.post('/api/themes/reset', { applyGlobal })
-    activeExternalThemeUrl.value = ''
-    themeOptions.value = { sakuraEffect: false, compactCards: false, glassBlur: 14 }
+    const res = await api.post<{ theme: ThemeManifestItem; options: ThemeOptions }>('/api/themes/reset', {
+      applyGlobal,
+    })
+    if (res.data?.theme) {
+      activeTheme.value = res.data.theme
+      applyThemeTokens(res.data.theme)
+    }
+    themeOptions.value = { ...DEFAULT_THEME_OPTIONS, ...(res.data?.options || {}) }
     applyThemeOptions(themeOptions.value)
-    await loadActiveTheme()
-  }
-
-  async function saveThemeStoreSource(sourceUrl: string) {
-    const res = await api.post<{
-      sourceUrl: string
-      customSourceUrl?: string
-      builtinThemes: ThemeManifestItem[]
-      remoteThemes: ThemeManifestItem[]
-    }>('/api/themes/source', { sourceUrl })
-    builtinThemes.value = res.data.builtinThemes || []
-    remoteThemes.value = res.data.remoteThemes || []
-    themeStoreSourceUrl.value = res.data.sourceUrl || ''
-    customThemeStoreUrl.value = res.data.customSourceUrl || ''
-  }
-
-  async function createExternalThemePreview(themeUrl: string): Promise<string> {
-    const res = await api.post<{ previewUrl: string }>('/api/themes/preview-session', { themeUrl })
-    return res.data.previewUrl
-  }
-
-  async function loadThemeVersions(repoUrl: string): Promise<ThemeVersionItem[]> {
-    const res = await api.get<{ versions: ThemeVersionItem[] }>(
-      `/api/themes/versions?repoUrl=${encodeURIComponent(repoUrl)}`,
-    )
-    return res.data.versions || []
   }
 
   async function loadProbeSnapshot(force = false) {
@@ -420,11 +358,7 @@ export const useAppStore = defineStore('app', () => {
     searchEngineConfig,
     activeTheme,
     themeOptions,
-    activeExternalThemeUrl,
     builtinThemes,
-    remoteThemes,
-    themeStoreSourceUrl,
-    customThemeStoreUrl,
     probe,
     probeLoading,
     cardHealthMap,
@@ -438,13 +372,10 @@ export const useAppStore = defineStore('app', () => {
     loadUserConfig,
     saveUserConfig,
     loadThemeStore,
+    loadActiveTheme,
     applyTheme,
     updateThemeOptions,
-    applyExternalTheme,
     resetThemeToDefault,
-    saveThemeStoreSource,
-    createExternalThemePreview,
-    loadThemeVersions,
     loadProbeSnapshot,
     checkCardsHealth,
     login,

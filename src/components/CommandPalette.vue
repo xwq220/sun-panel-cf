@@ -68,7 +68,7 @@ onMounted(() => {
     class="fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-4 pt-[14vh] backdrop-blur-sm"
     @click.self="emit('close')"
   >
-    <div class="sp-glass w-full max-w-xl overflow-hidden" @keydown="onKeyDown">
+    <div class="sp-modal w-full max-w-xl overflow-hidden" @keydown="onKeyDown">
       <div class="flex items-center gap-2.5 border-b border-border-main px-4 py-3">
         <Search class="h-4 w-4 text-accent" />
         <input

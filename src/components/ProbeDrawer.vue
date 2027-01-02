@@ -101,10 +101,10 @@ function buildPolyline(values: number[]): string {
 
 <template>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
     @click.self="emit('close')"
   >
-    <div class="sp-glass flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden">
+    <div class="sp-modal flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden">
       <div class="flex items-center justify-between border-b border-border-main px-6 py-4">
         <div class="flex items-center gap-2.5">
           <Activity class="h-5 w-5 text-accent" />

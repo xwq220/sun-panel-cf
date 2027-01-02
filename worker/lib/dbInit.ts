@@ -254,7 +254,7 @@ async function runDatabaseInit(env: Env): Promise<void> {
       ).bind(
         JSON.stringify({
           title: env.APP_NAME || 'Solis-Panel',
-          faviconUrl: '/favicon.ico',
+          faviconUrl: '/favicon.svg',
           icp: '',
           footerText: '',
           loginBgUrl: '',
@@ -314,7 +314,7 @@ async function runDatabaseInit(env: Env): Promise<void> {
       ),
       env.DB.prepare(
         `INSERT OR IGNORE INTO theme_config (scope, theme_id, theme_source, manifest_url, options_json)
-         VALUES ('global', 'aurora-glass', 'builtin', '', '{"compactCards":false,"sakuraEffect":false,"glassBlur":14}')`,
+         VALUES ('global', 'solis-dawn', 'builtin', '', '{"cardStyle":"detailed","gridCols":"auto","glassBlur":16,"ambientEffect":"aurora","wallpaperPreset":"","wallpaperDim":35}')`,
       ),
     ])
   }

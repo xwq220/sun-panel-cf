@@ -17,7 +17,7 @@ VALUES (
 INSERT OR IGNORE INTO system_setting (config_name, config_value)
 VALUES
   ('panel_public_user_id', '1'),
-  ('global_site_setting', '{"title":"Solis-Panel","faviconUrl":"/favicon.ico","icp":"","footerText":"","loginBgUrl":"","isEnableLoginCaptcha":false,"turnstileSiteKey":""}');
+  ('global_site_setting', '{"title":"Solis-Panel","faviconUrl":"/favicon.svg","icp":"","footerText":"","loginBgUrl":"","isEnableLoginCaptcha":false,"turnstileSiteKey":""}');
 
 -- Default user configuration (panel style & search engines)
 INSERT OR IGNORE INTO user_config (user_id, panel_json, search_engine_json)
@@ -43,4 +43,4 @@ VALUES
 
 -- Default global theme
 INSERT OR IGNORE INTO theme_config (scope, theme_id, theme_source, manifest_url, options_json)
-VALUES ('global', 'aurora-glass', 'builtin', '', '{"compactCards":false,"sakuraEffect":false,"glassBlur":14}');
+VALUES ('global', 'solis-dawn', 'builtin', '', '{"cardStyle":"detailed","gridCols":"auto","glassBlur":16,"ambientEffect":"aurora","wallpaperPreset":"","wallpaperDim":35}');
